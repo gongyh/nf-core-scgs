@@ -12,6 +12,14 @@ and processes data using the following steps:
 - [FastQC](#fastqc) - read quality control
 - [MultiQC](#multiqc) - aggregate report, describing results of the whole pipeline
 
+## Bulk species dominance
+
+When `--bulk_abundance` is supplied, `bulk_species_dominance/` contains
+`species_by_bulk.tsv` (per-sample abundance, rank and status) and
+`species_summary.tsv` (counts across bulk samples). See the
+[dominance guide](bulk_species_dominance.md) for how zeros and unreported
+species are interpreted.
+
 ## FastQC
 
 [FastQC](http://www.bioinformatics.babraham.ac.uk/projects/fastqc/) gives general quality metrics about your reads. It provides information about the quality score distribution across your reads, the per base sequence content (%T/A/G/C). You get information about adapter contamination and other overrepresented sequences.

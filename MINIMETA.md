@@ -129,6 +129,9 @@ Boolean options accept `true` or `false` explicitly. For example,
 | `--checkm2_db <path>`                     | unset       | CheckM2 database for bin quality assessment.                     |
 | `--gtdb <path>`                           | unset       | GTDB-Tk reference database for final DAS Tool bins.              |
 | `--gtdbtk [true\|false]`                  | `true`      | Classify final bins when `--gtdb` is supplied.                   |
+| `--bulk_abundance <path>`                 | unset       | Compare final bin species with a Sylph relative-abundance TSV.   |
+| `--bulk_top_n <int>`                      | `10`        | Maximum species rank for bulk dominance.                         |
+| `--bulk_min_abundance_pct <number>`       | `1.0`       | Minimum relative abundance percentage for bulk dominance.        |
 | `--metabuli_db <path>`                    | unset       | Metabuli taxonomy for SemiBin2 and TaxVAMB.                      |
 | `--DNABERTS_dir <path>`                   | unset       | Enable the DCVBIN integration.                                   |
 | `--kofam`                                 | `true`      | Enable KOfam annotation when both KOfam resources are supplied.  |
@@ -182,6 +185,10 @@ including its full output directory, `taxa.txt`, and the MultiQC taxonomy table.
 It is skipped when no final bins are produced, `--gtdb` is unset, or
 `--gtdbtk false` is supplied.
 
+With `--bulk_abundance`, the classified species are compared with one or more
+bulk samples. See [bulk species dominance](docs/bulk_species_dominance.md) for
+the input format and thresholds.
+
 MINIMETA publishes its results below `--outdir`. Key directories include:
 
 | Directory                                  | Contents                                                                                                |
@@ -194,6 +201,7 @@ MINIMETA publishes its results below `--outdir`. Key directories include:
 | `semibin2_bins/`                           | SemiBin2 binning results.                                                                               |
 | `binning/das_tool/`                        | Consolidated bin set produced by DAS Tool.                                                              |
 | `CheckM2/`                                 | CheckM2 quality-assessment output, when configured.                                                     |
+| `bulk_species_dominance/`                  | Per-bulk-sample dominance and cross-sample species summaries, when configured.                          |
 | `prokka/`, `kofam/`, and `eggnog/`         | Bin annotation results when enabled.                                                                    |
 | `MultiQC/`                                 | MultiQC report, parsed data, plots, and version information.                                            |
 | `pipeline_info/`                           | Collated software versions.                                                                             |

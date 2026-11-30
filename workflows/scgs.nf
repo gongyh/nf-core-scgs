@@ -89,6 +89,9 @@ def helpMessage() {
     --bakta_db <path>             Bakta database
     --eukcc_db <path>             EukCC database
     --gtdb <path>                 GTDB database
+    --bulk_abundance <path>       Optional Sylph bulk relative-abundance TSV (requires --split and GTDB-Tk)
+    --bulk_top_n <int>            Maximum rank for bulk dominance (default: 10)
+    --bulk_min_abundance_pct <number>  Minimum relative abundance percentage for dominance (default: 1.0)
     --augustus_species <name>     Augustus species (default: saccharomyces)
 
     Output and execution:
@@ -113,6 +116,10 @@ def display_header(summary, custom_runName, single_end) {
     summary['Fasta Ref']        = params.fasta
     summary['Data Type']        = single_end ? 'Single-End' : 'Paired-End'
     summary['Bulk']             = BooleanParams.value(params, 'bulk') ? 'Yes' : 'No'
+    if (params.bulk_abundance) {
+        summary['Bulk profile'] = params.bulk_abundance
+        summary['Bulk thresholds'] = "Top ${params.bulk_top_n}; minimum ${params.bulk_min_abundance_pct}%"
+    }
     if(workflow.containerEngine) summary['Container'] = "$workflow.containerEngine - $workflow.container"
     summary['Output dir']       = params.outdir
     summary['Launch dir']       = workflow.launchDir
@@ -177,6 +184,7 @@ include { SATURATION            } from '../modules/local/saturation'
 include { SAMTOOLS              } from '../modules/local/samtools'
 include { PRESEQ                } from '../modules/local/preseq'
 include { GTDBTK                } from '../modules/local/gtdbtk'
+include { BULK_SPECIES_DOMINANCE } from '../modules/local/bulk_species_dominance'
 include { BBMAP_ALIGN           } from '../modules/local/bbmap_align'
 include { INDELREALIGN          } from '../modules/local/indelrealign'
 include { MONOVAR               } from '../modules/local/monovar'
@@ -286,6 +294,9 @@ params.pointfinder_species = "escherichia_coli"
 params.split_bac_level = "genus"
 params.split_euk_level = "genus"
 
+bulk_species_options = BulkSpeciesParams.validate(params, true)
+bulk_abundance = bulk_species_options ? file(params.bulk_abundance, glob: false, checkIfExists: true) : null
+if (bulk_abundance && !bulk_abundance.isFile()) exit 1, '--bulk_abundance must be a TSV file'
 
 // Check if genome exists in the config file
 if (params.genomes && params.genome && !params.genomes.containsKey(params.genome)) {
@@ -429,6 +440,7 @@ gtdb = false
 if (params.gtdb) {
     gtdb  = file(params.gtdb)
     if ( !gtdb.exists() ) exit 1, "GTDB database not found: ${params.gtdb}"
+    if (bulk_abundance && !gtdb.isDirectory()) exit 1, '--gtdb must be a GTDB-Tk database directory for --bulk_abundance'
 } else {
     gtdb = file("/dev/null")
 }
@@ -1092,6 +1104,15 @@ summary = [:]
             )
             ch_multiqc_gtdb = gtdbtk.map { result -> result.mqc_tsv }
             ch_published = ch_published.mix(gtdbtk.map { result -> [destination: 'gtdb', files: result] })
+            if (bulk_abundance) {
+                bulk_dominance = BULK_SPECIES_DOMINANCE(
+                    bulk_abundance,
+                    gtdbtk.map { result -> result.out },
+                    bulk_species_options.top_n,
+                    bulk_species_options.min_pct
+                )
+                ch_published = ch_published.mix(bulk_dominance.map { result -> [destination: 'bulk_species_dominance', files: result] })
+            }
         }
     }
 

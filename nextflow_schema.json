@@ -28,6 +28,25 @@
                     "default": "./results",
                     "fa_icon": "fas fa-folder-open"
                 },
+                "bulk_abundance": {
+                    "type": "string",
+                    "format": "file-path",
+                    "description": "Optional Sylph merged species relative-abundance TSV for SCGS or MINIMETA.",
+                    "help_text": "Use sylph-tax merge --column relative_abundance with the same GTDB release as GTDB-Tk. Requires --gtdb and GTDB-Tk; SCGS additionally requires --split and its contig taxonomy inputs."
+                },
+                "bulk_top_n": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 10,
+                    "description": "Maximum within-sample species rank for bulk dominance."
+                },
+                "bulk_min_abundance_pct": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "default": 1.0,
+                    "description": "Minimum bulk relative abundance in percent for a species to be called dominant."
+                },
                 "email": {
                     "type": "string",
                     "description": "Email address for completion summary.",

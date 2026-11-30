@@ -29,4 +29,34 @@ nextflow_workflow {
 
     }
 
+    test("Bulk dominance requires the SCGS split branch") {
+        tag "bulk-species"
+        when {
+            params {
+                bulk_abundance = "$baseDir/tests/fixtures/bulk_species_dominance/bulk_species.tsv"
+                gtdb = "$baseDir/test-datasets"
+                split = false
+            }
+        }
+        then {
+            assert !workflow.success
+            assert workflow.stdout.any { it.contains('SCGS --bulk_abundance requires --split') }
+        }
+    }
+
+    test("Bulk dominance requires the SCGS contig taxonomy inputs") {
+        tag "bulk-species"
+        when {
+            params {
+                bulk_abundance = "$baseDir/tests/fixtures/bulk_species_dominance/bulk_species.tsv"
+                gtdb = "$baseDir/test-datasets"
+                split = true
+            }
+        }
+        then {
+            assert !workflow.success
+            assert workflow.stdout.any { it.contains('requires contig taxonomy for --split') }
+        }
+    }
+
 }

@@ -77,6 +77,7 @@ process GTDBTK {
     stub:
     """
     mkdir -p out
+    printf 'user_genome\\tclassification\\n' > out/gtdbtk.bac120.summary.tsv
     printf 'genome\\tclassification\\n' > taxa.txt
     printf '# plot_type: table\\n# section_name: GTDBtk\\ngenome\\tclassification\\n' > GTDBtk_mqc.tsv
     printf '${task.process}:\\n  gtdbtk: stub\\n' > versions.yml

@@ -69,4 +69,48 @@ nextflow_workflow {
         }
     }
 
+    test("Bulk dominance requires GTDB-Tk") {
+        tag "bulk-species"
+        when {
+            params {
+                bulk_abundance = "$baseDir/tests/fixtures/bulk_species_dominance/bulk_species.tsv"
+                gtdbtk = false
+            }
+        }
+        then {
+            assert !workflow.success
+            assert workflow.stdout.any { it.contains('--bulk_abundance requires --gtdb and GTDB-Tk enabled') }
+        }
+    }
+
+    test("Bulk dominance rejects an invalid rank cutoff at startup") {
+        tag "bulk-species"
+        when {
+            params {
+                bulk_abundance = "$baseDir/tests/fixtures/bulk_species_dominance/bulk_species.tsv"
+                gtdb = "$baseDir/test-datasets"
+                bulk_top_n = 0
+            }
+        }
+        then {
+            assert !workflow.success
+            assert workflow.stdout.any { it.contains('--bulk_top_n must be a positive integer') }
+        }
+    }
+
+    test("Bulk dominance rejects an invalid abundance cutoff at startup") {
+        tag "bulk-species"
+        when {
+            params {
+                bulk_abundance = "$baseDir/tests/fixtures/bulk_species_dominance/bulk_species.tsv"
+                gtdb = "$baseDir/test-datasets"
+                bulk_min_abundance_pct = 101
+            }
+        }
+        then {
+            assert !workflow.success
+            assert workflow.stdout.any { it.contains('--bulk_min_abundance_pct must be a percentage from 0 to 100') }
+        }
+    }
+
 }

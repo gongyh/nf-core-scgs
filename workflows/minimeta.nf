@@ -32,6 +32,9 @@ def helpMessage() {
     --checkm2_db <path>           CheckM2 database
     --gtdb <path>                GTDB-Tk reference database for final DAS Tool bins
     --gtdbtk [true|false]        Classify final bins with GTDB-Tk (default: true; requires --gtdb)
+    --bulk_abundance <path>       Optional Sylph bulk relative-abundance TSV (requires GTDB-Tk)
+    --bulk_top_n <int>            Maximum rank for bulk dominance (default: 10)
+    --bulk_min_abundance_pct <number>  Minimum relative abundance percentage for dominance (default: 1.0)
     --metabuli_db <path>          Metabuli taxonomy for SemiBin2 and TaxVAMB
     --DNABERTS_dir <path>         DNABERT-S model directory; enables DCVBIN integration
 
@@ -65,6 +68,10 @@ def display_header(summary, custom_runName, single_end) {
     summary['Workflow']         = 'minimeta'
     summary['Assembly']         = BooleanParams.value(params, 'ass') ? 'Joint SPAdes assembly (BBNORM)' : 'Preassembled FASTA'
     if (params.fasta) summary['Fasta'] = params.fasta
+    if (params.bulk_abundance) {
+        summary['Bulk profile'] = params.bulk_abundance
+        summary['Bulk thresholds'] = "Top ${params.bulk_top_n}; minimum ${params.bulk_min_abundance_pct}%"
+    }
     if(workflow.containerEngine) summary['Container'] = "$workflow.containerEngine - $workflow.container"
     summary['Output dir']       = params.outdir
     summary['Launch dir']       = workflow.launchDir
@@ -137,6 +144,7 @@ include { DCVBIN                            } from '../subworkflows/local/dcvbin
 include { DAS_TOOL                          } from '../modules/local/das_tool'
 include { CHECKM2                           } from '../modules/local/checkm2'
 include { GTDBTK                            } from '../modules/local/gtdbtk'
+include { BULK_SPECIES_DOMINANCE             } from '../modules/local/bulk_species_dominance'
 include { PROKKA                            } from '../modules/local/prokka'
 include { KOFAMSCAN                         } from '../modules/local/kofamscan'
 include { EGGNOG                            } from '../modules/local/eggnog'
@@ -181,6 +189,10 @@ params.DNABERTS_dir = null
 custom_runName = workflow.runName
 single_end = BooleanParams.value(params, 'single_end')
 
+bulk_species_options = BulkSpeciesParams.validate(params, false)
+bulk_abundance = bulk_species_options ? file(params.bulk_abundance, glob: false, checkIfExists: true) : null
+if (bulk_abundance && !bulk_abundance.isFile()) exit 1, '--bulk_abundance must be a TSV file'
+
 if(workflow.profile == 'awsbatch') {
     if (!params.awsqueue || !params.awsregion) exit 1, "Specify correct --awsqueue and --awsregion parameters on AWSBatch!"
     if (!workflow.workDir.startsWith('s3') || !params.outdir.startsWith('s3')) exit 1, "Specify S3 URLs for workDir and outdir parameters on AWSBatch!"
@@ -203,6 +215,7 @@ if (params.checkm2_db) {
 gtdb = file('/dev/null')
 if (BooleanParams.value(params, 'gtdbtk') && params.gtdb) {
     gtdb = file(params.gtdb, type: 'dir', checkIfExists: true)
+    if (bulk_abundance && !gtdb.isDirectory()) exit 1, '--gtdb must be a GTDB-Tk database directory for --bulk_abundance'
 }
 
 //kofam database
@@ -480,6 +493,15 @@ summary = [:]
         gtdbtk = GTDBTK(ch_bins_for_gtdb, gtdb)
         ch_multiqc_files = ch_multiqc_files.mix(gtdbtk.map { result -> result.mqc_tsv }.ifEmpty([]))
         ch_published = ch_published.mix(gtdbtk.map { result -> [destination: 'gtdb', files: result] })
+        if (bulk_abundance) {
+            bulk_dominance = BULK_SPECIES_DOMINANCE(
+                bulk_abundance,
+                gtdbtk.map { result -> result.out },
+                bulk_species_options.top_n,
+                bulk_species_options.min_pct
+            )
+            ch_published = ch_published.mix(bulk_dominance.map { result -> [destination: 'bulk_species_dominance', files: result] })
+        }
     }
     // CHECKM2
     if (params.checkm2_db) {

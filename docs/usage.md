@@ -14,6 +14,7 @@
   - [`-profile`](#-profile)
   - [`--reads`](#--reads)
   - [`--singleEnd`](#--singleend)
+  - [`--bulk_abundance`](#--bulk_abundance)
 - [Reference genomes](#reference-genomes)
   - [`--genome` (using iGenomes)](#--genome-using-igenomes)
   - [`--fasta`](#--fasta)
@@ -147,6 +148,13 @@ By default, the pipeline expects paired-end data. If you have single-end data, y
 ```
 
 It is not possible to run a mixture of single-end and paired-end files in one run.
+
+### `--bulk_abundance`
+
+Supply a merged Sylph `relative_abundance` TSV to report whether the species
+recovered by SCGS or MINIMETA are dominant in each bulk sample. This step is
+disabled by default. See [bulk species dominance](bulk_species_dominance.md)
+for the required taxonomy inputs, thresholds, and examples for both workflows.
 
 ## Reference genomes
 
