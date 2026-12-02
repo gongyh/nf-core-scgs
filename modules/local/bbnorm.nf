@@ -19,7 +19,8 @@ process BBNORM {
     def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
     def mode = BooleanParams.value(params, 'bulk') ? "bulk" : "mda"
-    def memory = ((task.memory.toGiga() * 0.8) as Integer) + 'g'
+    def memory_gb = (task.memory.toGiga() * 0.8).intValue()
+    def memory = "${memory_gb}g"
     if (meta.single_end) {
     """
     if [ \"${mode}\" == \"bulk\" ]; then
