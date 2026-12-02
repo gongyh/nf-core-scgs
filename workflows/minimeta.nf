@@ -359,7 +359,7 @@ summary = [:]
 
         spades_joint = SPADES_JOINT(joint_reads)
         ch_published = ch_published.mix(spades_joint.map { result -> [destination: 'spades', files: result] })
-        ch_contig = spades_joint.map { result -> tuple(result.meta, result.contig) }
+        ch_contig = spades_joint.map { result -> tuple(result.meta, result.ctg1000) }
         ch_multiqc_assembly = spades_joint.map { result -> result.mqc_tsv }
     } else {
         ch_contig = channel.value(tuple([id: 'merged', single_end: false], file(params.fasta)))

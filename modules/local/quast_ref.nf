@@ -36,7 +36,7 @@ process QUAST_REF {
     }.join(',')
     def contig_files = contigs.join(' ')
     """
-    quast.py -o $outdir $ref $gene -m 200 -t ${task.cpus} $euk_cmd --rna-finding --bam $bam_param -l $labels --no-sv --no-read-stats $contig_files
+    quast.py -o $outdir $ref $gene -m 1000 -t ${task.cpus} $euk_cmd --rna-finding --bam $bam_param -l $labels --no-sv --no-read-stats $contig_files
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

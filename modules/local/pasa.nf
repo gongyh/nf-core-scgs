@@ -56,7 +56,7 @@ process PASA {
     panta_refs: Path
 
     output:
-    record(meta: meta, scaffolds: file("*.scaffolds.fasta"), ctg200: file("*.pasa200.fasta"), ctg: file("*.pasa.fasta"))
+    record(meta: meta, scaffolds: file("*.scaffolds.fasta"), ctg1000: file("*.pasa1000.fasta"), ctg: file("*.pasa.fasta"))
     topic:
     file("versions.yml") >> 'versions'
 
@@ -70,8 +70,8 @@ process PASA {
     panta.py -p add -g ${prefix}.gff -o panta_${prefix} -as -s -i 85 -c 50 -e 0.00001 -t ${task.cpus}
     pasa.py --data_dir panta_${prefix} --incomplete_sample_name ${prefix} --assem_dir spades_for_pasa --output_fasta ${prefix}.pasa.fasta
     fixSPAdesLen.py ${prefix}.pasa.fasta | sed 's/NODE_/PASA_/g' > ${prefix}.scaffolds.fasta
-    faFilterByLen.pl ${prefix}.scaffolds.fasta 200 > ${prefix}.pasa200.fasta
-    cat ${prefix}.pasa200.fasta | sed 's/_length.*\$//g' > ${prefix}.pasa.fasta
+    faFilterByLen.pl ${prefix}.scaffolds.fasta 1000 > ${prefix}.pasa1000.fasta
+    sed 's/_length.*\$//g' ${prefix}.pasa1000.fasta > ${prefix}.pasa.fasta
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

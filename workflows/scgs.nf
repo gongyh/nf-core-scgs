@@ -766,7 +766,7 @@ summary = [:]
     }
 
     // ASSEMBLY
-    ctg200 = channel.empty()
+    ctg1000 = channel.empty()
     ctg = channel.empty()
     ch_multiqc_spades = channel.empty()
     if ( ass ) {
@@ -791,7 +791,7 @@ summary = [:]
         contig = spades.map { result -> tuple(result.meta, result.contig) }
         contig_path = spades.map { result -> tuple(result.meta, result.contig_path) }
         contig_graph = spades.map { result -> tuple(result.meta, result.contig_graph) }
-        ctg200_denovo = spades.map { result -> tuple(result.meta, result.ctg200) }
+        ctg1000_denovo = spades.map { result -> tuple(result.meta, result.ctg1000) }
         ctg_denovo = spades.map { result -> tuple(result.meta, result.ctg) }
 
         if (params.refs_fna) {
@@ -802,10 +802,10 @@ summary = [:]
             }
             pasa = PASA(spades.map { result -> tuple(result.meta, result.assembly) }, panta_db)
             ch_published = ch_published.mix(pasa.map { result -> [destination: 'pasa', files: result] })
-            ctg200 = pasa.map { result -> tuple(result.meta, result.ctg200) }
+            ctg1000 = pasa.map { result -> tuple(result.meta, result.ctg1000) }
             ctg = pasa.map { result -> tuple(result.meta, result.ctg) }
         } else {
-            ctg200 = ctg200_denovo
+            ctg1000 = ctg1000_denovo
             ctg = ctg_denovo
         }
     }
@@ -913,7 +913,7 @@ summary = [:]
     if (BooleanParams.value(params, 'blastn') && params.nt_db) {
         // BLASTN
         blastn = BLASTN(
-            ctg200,
+            ctg1000,
             nt_db,
             Float.valueOf(params.evalue.toString())
         )
@@ -943,7 +943,7 @@ summary = [:]
                 tax_split = blobtools.map { result -> tuple(result.meta, result.tax_split) }
                 ch_published = ch_published.mix(blobtools.map { result -> [destination: 'blob', files: result] })
             } else {
-                bowtie2_remap = BOWTIE2_REMAP(ctg200)
+                bowtie2_remap = BOWTIE2_REMAP(ctg1000)
                 remap_input = trimmed_reads.join(bowtie2_remap.map { result -> tuple(result.meta, result.index) })
                 remap = REMAP(remap_input, BooleanParams.value(params, 'allow_multi_align'))
                 ch_multiqc_remap = remap.map { result -> result.mqc_tsv }
@@ -1062,7 +1062,7 @@ summary = [:]
         bin_csv = channel.empty()
         if (BooleanParams.value(params, 'split_euk') && params.eukcc_db) {
             split_checkm_eukcc = SPLIT_CHECKM_EUKCC(
-                ctg200.collect { entry -> entry[1] },
+                ctg1000.collect { entry -> entry[1] },
                 tax_split.collect { entry -> entry[1] },
                 prokka_for_split.collect { entry -> entry[1] }.ifEmpty([]),
                 kofam_scan.collect().ifEmpty([]),
@@ -1075,7 +1075,7 @@ summary = [:]
             ch_published = ch_published.mix(split_checkm_eukcc.map { result -> [destination: '.', files: result] })
         } else if (!BooleanParams.value(params, 'split_euk')) {
             split_checkm = SPLIT_CHECKM(
-                ctg200.collect { entry -> entry[1] },
+                ctg1000.collect { entry -> entry[1] },
                 tax_split.collect { entry -> entry[1] },
                 prokka_for_split.collect { entry -> entry[1] }.ifEmpty([]),
                 kofam_scan.collect().ifEmpty([]),

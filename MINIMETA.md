@@ -79,8 +79,9 @@ params {
 Launch with the config file using `-c samples.config`.
 
 By default, MINIMETA normalizes reads with BBNORM and creates joint SPAdes
-contigs (`--ass true`). To use preassembled metagenome contigs instead, disable
-assembly and supply `--fasta`:
+contigs (`--ass true`). Only assembled contigs of at least 1,000 bp are used
+for remapping and binning. To use preassembled metagenome contigs instead,
+disable assembly and supply `--fasta`:
 
 ```bash
 nextflow run gongyh/nf-core-scgs \
@@ -94,9 +95,9 @@ nextflow run gongyh/nf-core-scgs \
 
 The supplied FASTA replaces the joint SPAdes contigs; read correction,
 merging, and joint assembly are skipped. The reads are still trimmed and
-remapped to those contigs for coverage and binning. `--fasta` is required when
-`--ass false` is set. When both are supplied, assembly runs and the FASTA is not
-used as the MINIMETA contig input.
+remapped to those contigs for coverage and binning without the joint assembly's
+1,000 bp filter. `--fasta` is required when `--ass false` is set. When both are
+supplied, assembly runs and the FASTA is not used as the MINIMETA contig input.
 
 Boolean options accept `true` or `false` explicitly. For example,
 `--run_cooccurrence_checkm false` keeps co-occurrence CheckM2 disabled.

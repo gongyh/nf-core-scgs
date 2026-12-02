@@ -27,7 +27,7 @@ process QUAST_DENOVO {
     """
     contigs=\$(ls *.fasta | paste -sd " " -)
     labels=\$(ls *.fasta | sed 's/\\.fasta\$/${label_suffix}/' | paste -sd "," -)
-    quast.py -o $outdir -m 200 -t ${task.cpus} $euk_cmd --rna-finding -l \$labels --no-sv --no-read-stats \$contigs
+    quast.py -o $outdir -m 1000 -t ${task.cpus} $euk_cmd --rna-finding -l \$labels --no-sv --no-read-stats \$contigs
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
