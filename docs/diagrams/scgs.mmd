@@ -1,6 +1,8 @@
 %%metro style: nfcore
 %%metro animate: true
 %%metro compact_offsets: true
+%%metro section_x_gap: 90
+%%metro section_y_gap: 60
 %%metro legend: bl
 %%metro line: reference | With reference genome | #F58518
 %%metro line: assembly | Without reference genome | #54A24B
@@ -17,12 +19,13 @@
 %%metro marker: gtdbtk | square, solid
 %%metro grid: read_preparation | 0,0
 %%metro grid: assembly_stage | 1,1
-%%metro grid: reference_analyses | 1,0
+%%metro grid: reference_analyses, minimeta_stage | 1,0
 
 graph LR
 
     subgraph read_preparation [Quality control]
-        %%metro direction: TB
+        %%metro direction: LR
+        %%metro number: 1
         raw_reads([Raw reads])
         fastqc([FastQC])
         trimgalore([TrimGalore])
@@ -37,8 +40,9 @@ graph LR
         bbmap_align -->|reference,assembly| clean_reads
     end
 
-    subgraph reference_analyses [Reference based analysis]
-        %%metro direction: BT
+    subgraph reference_analyses [Reference-based analysis]
+        %%metro direction: LR
+        %%metro number: 2
         bowtie2_align([Bowtie2])
         qualimap([QualiMap])
         monovar([MonoVar])
@@ -53,21 +57,22 @@ graph LR
         bowtie2_align -->|reference| doubletd
     end
 
-    subgraph assembly_stage [Assembly based analysis]
+    subgraph assembly_stage [Assembly-based analysis]
         %%metro direction: LR
+        %%metro number: 3
         bbnorm([BBNorm])
         spades([SPAdes])
         fcsadaptor([FCS-adaptor])
+        blobtools([BlobTools])
         acdc([ACDC])
         checkm([CheckM])
-        gtdbtk([GTDBTk])
         prokka([Prokka])
+        gtdbtk([GTDBTk])
         phispy([PhiSpy])
         eggnog([eggNOG-mapper])
         kofamscan([KofamScan])
         genomad([geNomad])
         quast([QUAST])
-        blobtools([BlobTools])
 
         bbnorm -->|assembly| spades
         spades -->|assembly| fcsadaptor
@@ -83,5 +88,19 @@ graph LR
         prokka -->|assembly| kofamscan
     end
 
+    subgraph minimeta_stage [Minimeta analysis]
+        %%metro direction: BT
+        %%metro number: 4
+        split([SplitByTaxa])
+        split_checkm([CheckM])
+        bin_gtdbtk([GTDBTk])
+        species([Heterogeneity])
+
+        split -->|assembly| split_checkm
+        split_checkm -->|assembly| bin_gtdbtk
+        bin_gtdbtk -->|assembly| species
+    end
+
     clean_reads -->|reference| bowtie2_align
     clean_reads -->|assembly| bbnorm
+    blobtools -->|assembly| split
