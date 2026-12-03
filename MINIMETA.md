@@ -129,7 +129,7 @@ internal hits skipped by the scanner's built-in cleanup.
 | `--ass [true\|false]`                     | `true`      | Run BBNORM normalization, correction, and joint SPAdes assembly. |
 | `--fasta <path>`                          | unset       | Preassembled contigs; required with `--ass false`.               |
 | `--fcs_adaptor_mode <prok\|euk>`          | `prok`      | Select the FCS-adaptor screening mode.                           |
-| `--fcs_adaptor_min_length <int>`           | `1000`      | Minimum contig or fragment length after FCS-adaptor cleaning.    |
+| `--fcs_adaptor_min_length <int>`          | `1000`      | Minimum contig or fragment length after FCS-adaptor cleaning.    |
 | `--outdir <path>`                         | `./results` | Directory for published results.                                 |
 | `--notrim`                                | `false`     | Skip adapter and quality trimming.                               |
 | `--saveTrimmed`                           | `false`     | Publish trimmed reads.                                           |
