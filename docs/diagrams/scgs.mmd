@@ -57,6 +57,7 @@ graph LR
         %%metro direction: LR
         bbnorm([BBNorm])
         spades([SPAdes])
+        fcsadaptor([FCS-adaptor])
         acdc([ACDC])
         checkm([CheckM])
         gtdbtk([GTDBTk])
@@ -69,13 +70,14 @@ graph LR
         blobtools([BlobTools])
 
         bbnorm -->|assembly| spades
-        spades -->|assembly| gtdbtk
-        spades -->|assembly| genomad
-        spades -->|assembly| checkm
-        spades -->|assembly| quast
-        spades -->|assembly| acdc
-        spades -->|assembly| blobtools
-        spades -->|assembly| prokka
+        spades -->|assembly| fcsadaptor
+        fcsadaptor -->|assembly| gtdbtk
+        fcsadaptor -->|assembly| genomad
+        fcsadaptor -->|assembly| checkm
+        fcsadaptor -->|assembly| quast
+        fcsadaptor -->|assembly| acdc
+        fcsadaptor -->|assembly| blobtools
+        fcsadaptor -->|assembly| prokka
         prokka -->|assembly| phispy
         prokka -->|assembly| eggnog
         prokka -->|assembly| kofamscan
@@ -83,4 +85,3 @@ graph LR
 
     clean_reads -->|reference| bowtie2_align
     clean_reads -->|assembly| bbnorm
-

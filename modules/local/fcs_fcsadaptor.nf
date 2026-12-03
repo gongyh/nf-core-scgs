@@ -17,13 +17,15 @@ process FCS_FCSADAPTOR {
     stageAs assembly, 'input/assembly'
 
     output:
-    record(meta: meta,
-           cleaned_assembly: file('{cleaned.fasta,*.pasa1000.fasta,*.ctg1000.fasta}'),
-           compact_assembly: file('*.{pasa,ctgs}.fasta', optional: true),
-           adaptor_report: file('fcs_adaptor_report.txt'),
-           log: file('fcs_adaptor.log'),
-           pipeline_args: file('pipeline_args.yaml'),
-           skipped_trims: file('skipped_trims.jsonl'))
+    record(
+        meta: meta,
+        cleaned_assembly: file('{cleaned.fasta,*.pasa1000.fasta,*.ctg1000.fasta}'),
+        compact_assembly: file('*.{pasa,ctgs}.fasta', optional: true),
+        adaptor_report: file('fcs_adaptor_report.txt'),
+        log: file('fcs_adaptor.log'),
+        pipeline_args: file('pipeline_args.yaml'),
+        skipped_trims: file('skipped_trims.jsonl')
+    )
 
     topic:
     file('versions.yml') >> 'versions'

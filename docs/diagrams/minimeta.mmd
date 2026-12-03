@@ -30,12 +30,12 @@ graph LR
         %%metro direction: LR
         raw_reads([Input reads])
         fastqc([FASTQC])
-        trimgalore([TRIMGALORE or bypass])
+        trimgalore([TRIMGALORE])
         bbnorm([BBNORM])
         read_correction([READ_CORRECTION])
         merge_corrected([MERGE_CORRECTED])
         spades_joint([SPADES_JOINT])
-        assembly_contigs([Joint assembly contigs])
+        assembly_contigs([FCS-adaptor])
 
         raw_reads -->|reporting| fastqc
         raw_reads -->|core| trimgalore
