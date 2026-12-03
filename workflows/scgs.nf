@@ -33,6 +33,8 @@ def helpMessage() {
     --bbmap                       Remove host-derived reads with BBMap
     --host_ref <path>             Host reference sequence used with --bbmap
     --ass [true|false]            Assemble reads with SPAdes (default: true)
+    --fcs_adaptor_mode <prok|euk> Override FCS-adaptor mode (inferred from --euk or --fungus)
+    --fcs_adaptor_min_length <int> Minimum contig length after cleaning, in bp (default: 1000)
     --no_normalize                Skip read normalization before assembly
     --pasa                        Enable PASA scaffolding
     --refs_fna <path>             Scaffold FASTA files or a PanTA database directory
@@ -195,6 +197,7 @@ include { NORMALIZE             } from '../modules/local/normalize'
 include { BBNORM                } from '../modules/local/bbnorm'
 include { SPADES                } from '../modules/local/spades'
 include { PANTA; PASA           } from '../modules/local/pasa'
+include { FCS_FCSADAPTOR; FCS_FCSADAPTOR as FCS_FCSADAPTOR_PASA } from '../modules/local/fcs_fcsadaptor'
 include { COMPLETENESS          } from '../modules/local/pangenome/completeness'
 include { TREE                  } from '../modules/local/pangenome/tree'
 
@@ -285,6 +288,8 @@ params.three_prime_clip_r2 = 0
 params.readPaths = null
 params.refs_fna = null
 ass = BooleanParams.value(params, 'ass')
+params.fcs_adaptor_mode = null
+params.fcs_adaptor_min_length = 1000
 params.genus = null
 params.evalue = 1e-25
 params.blockSize = 2.0
@@ -791,8 +796,13 @@ summary = [:]
         contig = spades.map { result -> tuple(result.meta, result.contig) }
         contig_path = spades.map { result -> tuple(result.meta, result.contig_path) }
         contig_graph = spades.map { result -> tuple(result.meta, result.contig_graph) }
-        ctg1000_denovo = spades.map { result -> tuple(result.meta, result.ctg1000) }
-        ctg_denovo = spades.map { result -> tuple(result.meta, result.ctg) }
+        def fcs_options = FcsAdaptorParams.resolve(params, euk ? 'euk' : 'prok')
+        fcs_spades = FCS_FCSADAPTOR(contig, fcs_options.mode, fcs_options.min_length, 'spades')
+        ctg1000_denovo = fcs_spades.map { result -> tuple(result.meta, result.cleaned_assembly) }
+        ctg_denovo = fcs_spades.map { result -> tuple(result.meta, result.compact_assembly) }
+        ch_published = ch_published.mix(fcs_spades.map { result ->
+            [destination: "fcs_adaptor/${result.meta.id}/spades", files: result]
+        })
 
         if (params.refs_fna) {
             if (refs_fna.size()>1) {
@@ -802,8 +812,17 @@ summary = [:]
             }
             pasa = PASA(spades.map { result -> tuple(result.meta, result.assembly) }, panta_db)
             ch_published = ch_published.mix(pasa.map { result -> [destination: 'pasa', files: result] })
-            ctg1000 = pasa.map { result -> tuple(result.meta, result.ctg1000) }
-            ctg = pasa.map { result -> tuple(result.meta, result.ctg) }
+            fcs_pasa = FCS_FCSADAPTOR_PASA(
+                pasa.map { result -> tuple(result.meta, result.scaffolds) },
+                fcs_options.mode,
+                fcs_options.min_length,
+                'pasa'
+            )
+            ctg1000 = fcs_pasa.map { result -> tuple(result.meta, result.cleaned_assembly) }
+            ctg = fcs_pasa.map { result -> tuple(result.meta, result.compact_assembly) }
+            ch_published = ch_published.mix(fcs_pasa.map { result ->
+                [destination: "fcs_adaptor/${result.meta.id}/pasa", files: result]
+            })
         } else {
             ctg1000 = ctg1000_denovo
             ctg = ctg_denovo
@@ -1087,11 +1106,12 @@ summary = [:]
             ch_published = ch_published.mix(split_checkm.map { result -> [destination: '.', files: result] })
         }
 
-        if (BooleanParams.value(params, 'graphbin') && !params.refs_fna) {
+        if (ass && BooleanParams.value(params, 'graphbin') && !params.refs_fna) {
             graphbin = GRAPHBIN(
                 contig.collect { entry -> entry[1] },
                 contig_path.collect { entry -> entry[1] },
                 contig_graph.collect { entry -> entry[1] },
+                ctg1000.collect { entry -> entry[1] },
                 bin_csv
             )
             ch_published = ch_published.mix(graphbin.map { result -> [destination: 'graphbin', files: result] })

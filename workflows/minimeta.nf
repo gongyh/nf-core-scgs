@@ -15,6 +15,8 @@ def helpMessage() {
     --single_end                  Treat input reads as single-end
     --ass [true|false]            Normalize reads with BBNORM and run joint SPAdes assembly (default: true)
     --fasta <path>                Preassembled metagenome FASTA (required with --ass false)
+    --fcs_adaptor_mode <prok|euk> FCS-adaptor screening mode (default: prok)
+    --fcs_adaptor_min_length <int> Minimum contig length after cleaning, in bp (default: 1000)
 
     Read processing:
     --notrim                      Skip adapter and quality trimming
@@ -68,6 +70,7 @@ def display_header(summary, custom_runName, single_end) {
     summary['Workflow']         = 'minimeta'
     summary['Assembly']         = BooleanParams.value(params, 'ass') ? 'Joint SPAdes assembly (BBNORM)' : 'Preassembled FASTA'
     if (params.fasta) summary['Fasta'] = params.fasta
+    summary['FCS-adaptor'] = "${params.fcs_adaptor_mode ?: 'prok'}, minimum ${params.fcs_adaptor_min_length} bp after cleaning"
     if (params.bulk_abundance) {
         summary['Bulk profile'] = params.bulk_abundance
         summary['Bulk thresholds'] = "Top ${params.bulk_top_n}; minimum ${params.bulk_min_abundance_pct}%"
@@ -125,6 +128,7 @@ include { BBNORM                            } from '../modules/local/bbnorm'
 include { READ_CORRECTION                   } from '../modules/local/read_correction'
 include { MERGE_CORRECTED                   } from '../modules/local/merge_corrected'
 include { SPADES as SPADES_JOINT            } from '../modules/local/spades'
+include { FCS_FCSADAPTOR                    } from '../modules/local/fcs_fcsadaptor'
 include { BOWTIE2_REMAP                     } from '../modules/local/bowtie2_remap'
 include { REMAP                             } from '../modules/local/remap'
 include { MERGE_BAMS                        } from '../modules/local/merge_bams'
@@ -182,6 +186,8 @@ params.three_prime_clip_r2 = 0
 params.readPaths = null
 params.fasta = null
 ass = BooleanParams.value(params, 'ass')
+params.fcs_adaptor_mode = null
+params.fcs_adaptor_min_length = 1000
 params.min_length = 10000
 params.cooccurrence_eps = 0.05
 params.metabuli_db = null
@@ -359,11 +365,16 @@ summary = [:]
 
         spades_joint = SPADES_JOINT(joint_reads)
         ch_published = ch_published.mix(spades_joint.map { result -> [destination: 'spades', files: result] })
-        ch_contig = spades_joint.map { result -> tuple(result.meta, result.ctg1000) }
+        ch_raw_contig = spades_joint.map { result -> tuple(result.meta, result.contig) }
         ch_multiqc_assembly = spades_joint.map { result -> result.mqc_tsv }
     } else {
-        ch_contig = channel.value(tuple([id: 'merged', single_end: false], file(params.fasta)))
+        ch_raw_contig = channel.value(tuple([id: 'merged', single_end: false], file(params.fasta)))
     }
+
+    def fcs_options = FcsAdaptorParams.resolve(params, 'prok')
+    fcs_adaptor = FCS_FCSADAPTOR(ch_raw_contig, fcs_options.mode, fcs_options.min_length, 'minimeta')
+    ch_contig = fcs_adaptor.map { result -> tuple(result.meta, result.cleaned_assembly) }
+    ch_published = ch_published.mix(fcs_adaptor.map { result -> [destination: 'fcs_adaptor', files: result] })
 
     //BOWTIE2_REMAP
     bowtie2_remap = BOWTIE2_REMAP(ch_contig)

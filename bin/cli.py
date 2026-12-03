@@ -194,11 +194,11 @@ def tools_split(
         raise typer.Abort()
 
     genome_dir = spades_dir
-    fna_suffix = ".ctg200.fasta"
-    if len(list(genome_dir.glob(f"**/*.hybrid200.fasta"))) > 0:
-        fna_suffix = ".hybrid200.fasta"
-    elif len(list(genome_dir.glob(f"**/*.pasa200.fasta"))) > 0:
-        fna_suffix = ".pasa200.fasta"
+    assembly_suffixes = ("hybrid200", "pasa1000", "pasa200", "ctg1000", "ctg200")
+    fna_suffix = next(
+        (f".{suffix}.fasta" for suffix in assembly_suffixes if any(genome_dir.glob(f"*.{suffix}.fasta"))),
+        ".ctg200.fasta",
+    )
 
     prokka_dir = results_dir.joinpath("prokka")
     anno_exist = False

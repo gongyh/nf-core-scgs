@@ -505,6 +505,17 @@
                     "type": "string",
                     "description": "Path to the DNABERT-S model directory used by DCVBIN."
                 },
+                "fcs_adaptor_mode": {
+                    "type": "string",
+                    "enum": ["prok", "euk"],
+                    "description": "Override FCS-adaptor screening mode. Defaults to prok, or euk for SCGS with --euk or --fungus."
+                },
+                "fcs_adaptor_min_length": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 1000,
+                    "description": "Minimum contig or fragment length in bp after FCS-adaptor cleaning."
+                },
                 "min_length": {
                     "type": "integer",
                     "default": 10000,

@@ -10,6 +10,7 @@ The pipeline is built using [Nextflow](https://www.nextflow.io/)
 and processes data using the following steps:
 
 - [FastQC](#fastqc) - read quality control
+- [FCS-adaptor](#fcs-adaptor) - assembly adaptor and vector removal
 - [MultiQC](#multiqc) - aggregate report, describing results of the whole pipeline
 
 ## Bulk species dominance
@@ -34,6 +35,13 @@ For further reading and documentation see the [FastQC help](http://www.bioinform
   - FastQC report, containing quality metrics for your untrimmed raw fastq files
 - `zips/sample_fastqc.zip`
   - zip file containing the FastQC report, tab-delimited data file and plot images
+
+## FCS-adaptor
+
+`results/fcs_adaptor/` contains the cleaned FASTA, the original adaptor
+report and the screening logs. SCGS groups results by sample and by assembly
+stage (`spades` or `pasa`). MINIMETA writes the joint or imported assembly
+results directly to `fcs_adaptor/`.
 
 ## MultiQC
 

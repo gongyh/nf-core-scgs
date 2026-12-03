@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Apply an FCS-adaptor report to the original FASTA and filter the resulting records."""
+
+import argparse
+import csv
+import re
+import sys
+
+
+def read_actions(report):
+    actions = {}
+    with open(report, newline="", encoding="utf-8") as handle:
+        for row in csv.reader(handle, delimiter="\t"):
+            if not row or row[0].startswith("#"):
+                continue
+            seq_id, length, action, intervals = row[:4]
+            seq_length = int(length)
+            if action == "ACTION_EXCLUDE":
+                ranges = [(0, seq_length)]
+            elif action == "ACTION_TRIM":
+                ranges = []
+                for interval in intervals.split(","):
+                    match = re.fullmatch(r"\s*(\d+)\.\.(\d+)\s*", interval)
+                    if not match:
+                        raise ValueError(f"Invalid FCS-adaptor interval for {seq_id}: {interval!r}")
+                    start, end = map(int, match.groups())
+                    if not 1 <= start <= end <= seq_length:
+                        raise ValueError(f"Out-of-bounds FCS-adaptor interval for {seq_id}: {interval!r}")
+                    ranges.append((start - 1, end))
+            else:
+                raise ValueError(f"Unsupported FCS-adaptor action for {seq_id}: {action}")
+
+            expected_length, existing_ranges = actions.setdefault(seq_id, (seq_length, []))
+            if expected_length != seq_length:
+                raise ValueError(f"Conflicting FCS-adaptor lengths for {seq_id}")
+            existing_ranges.extend(ranges)
+    return actions
+
+
+def fasta_records(fasta):
+    header = None
+    chunks = []
+    for line in fasta:
+        if line.startswith(">"):
+            if header is not None:
+                yield header, "".join(chunks)
+            header = line[1:].strip()
+            if not header:
+                raise ValueError("FASTA record has no identifier")
+            chunks = []
+        elif line.strip():
+            if header is None:
+                raise ValueError("Sequence found before first FASTA header")
+            chunks.append("".join(line.split()))
+    if header is not None:
+        yield header, "".join(chunks)
+
+
+def clean_fasta(fasta, actions, min_length, spades_headers=False):
+    kept = 0
+    for header, sequence in fasta_records(fasta):
+        seq_id = header.split(maxsplit=1)[0]
+        length, ranges = actions.pop(seq_id, (len(sequence), []))
+        if len(sequence) != length:
+            raise ValueError(f"FASTA and FCS-adaptor report disagree on the length of {seq_id}")
+
+        # Emit the complement of the union of the contamination intervals.
+        start = 0
+        for end, next_start in sorted(ranges) + [(length, length)]:
+            if end - start >= min_length:
+                fragment_header = header
+                if ranges:
+                    fragment_header = f"{seq_id}~{start + 1}..{end}"
+                    if spades_headers:
+                        base, _, fields = seq_id.partition("_length_")
+                        fragment_header = f"{base}_fcs{start + 1}-{end}"
+                        if fields:
+                            _, separator, metadata = fields.partition("_")
+                            fragment_header += f"_length_{end - start}{separator}{metadata}"
+                print(f">{fragment_header}")
+                for offset in range(start, end, 80):
+                    print(sequence[offset : min(offset + 80, end)])
+                kept += 1
+            start = max(start, next_start)
+
+    if actions:
+        missing_id = next(iter(actions))
+        raise ValueError(f"FCS-adaptor report refers to a contig absent from the FASTA: {missing_id}")
+    if not kept:
+        raise ValueError(f"No contigs at least {min_length} bp remain after FCS-adaptor cleaning")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("report", help="FCS-adaptor TSV report")
+    parser.add_argument("min_length", type=int, help="Minimum length after cleanup")
+    parser.add_argument("--spades-headers", action="store_true", help="Preserve SPAdes metadata on fragments")
+    args = parser.parse_args()
+    if args.min_length < 1:
+        parser.error("min_length must be a positive integer")
+    try:
+        clean_fasta(sys.stdin, read_actions(args.report), args.min_length, args.spades_headers)
+    except ValueError as error:
+        parser.exit(1, f"{error}\n")
+
+
+if __name__ == "__main__":
+    main()

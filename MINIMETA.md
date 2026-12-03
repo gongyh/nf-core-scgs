@@ -95,18 +95,26 @@ nextflow run gongyh/nf-core-scgs \
 
 The supplied FASTA replaces the joint SPAdes contigs; read correction,
 merging, and joint assembly are skipped. The reads are still trimmed and
-remapped to those contigs for coverage and binning without the joint assembly's
-1,000 bp filter. `--fasta` is required when `--ass false` is set. When both are
+remapped to the cleaned contigs for coverage and binning.
+`--fasta` is required when `--ass false` is set. When both are
 supplied, assembly runs and the FASTA is not used as the MINIMETA contig input.
 
 Boolean options accept `true` or `false` explicitly. For example,
 `--run_cooccurrence_checkm false` keeps co-occurrence CheckM2 disabled.
 
+MINIMETA automatically runs FCS-adaptor on the original SPAdes or imported
+FASTA before remapping. Use a container profile such as `docker`. The workflow trims terminal hits, splits at
+internal hits, excludes contigs flagged for removal, and keeps cleaned fragments
+at least `--fcs_adaptor_min_length` bp long. Remapping and binning use this
+cleaned FASTA. The `fcs_adaptor/` results directory contains the cleaned FASTA,
+the original screening report, and NCBI's screening logs, including the
+internal hits skipped by the scanner's built-in cleanup.
+
 ## What The Workflow Does
 
 1. Runs FastQC and, unless `--notrim` is set, Trim Galore.
 2. By default, normalizes reads with BBNORM, corrects each sample, merges corrected reads, and performs joint SPAdes assembly.
-3. With `--ass false`, imports the `--fasta` contigs instead. Remaps trimmed reads to the assembled or imported contigs.
+3. With `--ass false`, imports the `--fasta` contigs instead. Screens and cleans the contigs with FCS-adaptor, length-filters the fragments, and remaps trimmed reads.
 4. Builds single-sample and multi-sample coverage features.
 5. Produces bins with co-occurrence binning and SemiBin2. TaxVAMB and DCVBIN are enabled when their respective resources are provided.
 6. Consolidates available bin sets with DAS Tool.
@@ -120,6 +128,8 @@ Boolean options accept `true` or `false` explicitly. For example,
 | `--minimeta`                              | `false`     | Select the MINIMETA workflow.                                    |
 | `--ass [true\|false]`                     | `true`      | Run BBNORM normalization, correction, and joint SPAdes assembly. |
 | `--fasta <path>`                          | unset       | Preassembled contigs; required with `--ass false`.               |
+| `--fcs_adaptor_mode <prok\|euk>`          | `prok`      | Select the FCS-adaptor screening mode.                           |
+| `--fcs_adaptor_min_length <int>`           | `1000`      | Minimum contig or fragment length after FCS-adaptor cleaning.    |
 | `--outdir <path>`                         | `./results` | Directory for published results.                                 |
 | `--notrim`                                | `false`     | Skip adapter and quality trimming.                               |
 | `--saveTrimmed`                           | `false`     | Publish trimmed reads.                                           |

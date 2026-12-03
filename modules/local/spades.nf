@@ -11,7 +11,7 @@ process SPADES {
     tuple(meta: Map, reads: List<Path>)
 
     output:
-    record(meta: meta, corrected_read: file("*.corrected_R1.fastq.gz", optional: true), corrected_read2: file("*.corrected_R2.fastq.gz", optional: true), contig: file("*.contigs.fasta"), contig_path: file("*.contigs.paths"), contig_graph: file("*.spades_out/*.contigs.gfa"), ctg1000: file("*.ctg1000.fasta"), ctg: file("*.ctgs.fasta"), assembly: file("*.spades_out", type: "dir"), mqc_tsv: file("spades_joint_mqc.tsv"), scgs_mqc_tsv: file("${meta.id}_spades_mqc.tsv"))
+    record(meta: meta, corrected_read: file("*.corrected_R1.fastq.gz", optional: true), corrected_read2: file("*.corrected_R2.fastq.gz", optional: true), contig: file("*.contigs.fasta"), contig_path: file("*.contigs.paths"), contig_graph: file("*.spades_out/*.contigs.gfa"), assembly: file("*.spades_out", type: "dir"), mqc_tsv: file("spades_joint_mqc.tsv"), scgs_mqc_tsv: file("${meta.id}_spades_mqc.tsv"))
     topic:
     file("versions.yml") >> 'versions'
 
@@ -34,7 +34,6 @@ process SPADES {
 
     if [ "${args}" = "--only-error-correction" ]; then
         touch ${prefix}.contigs.fasta ${prefix}.contigs.paths ${prefix}.spades_out/${prefix}.contigs.gfa
-        touch ${prefix}.ctg1000.fasta ${prefix}.ctgs.fasta
     else
         cp ${prefix}.spades_out/assembly_graph_after_simplification.gfa ${prefix}.spades_out/${prefix}.contigs.gfa
         cp ${prefix}.spades_out/contigs.paths ${prefix}.spades_out/contigs.paths_raw
@@ -43,17 +42,15 @@ process SPADES {
         correctPaths.py ${prefix}.spades_out/scaffolds.fasta ${prefix}.spades_out/scaffolds.paths_raw ${prefix}.spades_out/scaffolds.paths
         cp ${prefix}.spades_out/contigs.paths ${prefix}.contigs.paths
         cp ${prefix}.spades_out/contigs.fasta ${prefix}.contigs.fasta
-        faFilterByLen.pl ${prefix}.contigs.fasta 1000 > ${prefix}.ctg1000.fasta
-        sed 's/_length.*\$//g' ${prefix}.ctg1000.fasta > ${prefix}.ctgs.fasta
     fi
 
-    CONTIGS="${prefix}.ctg1000.fasta"
+    CONTIGS="${prefix}.contigs.fasta"
     if [ -s "\$CONTIGS" ]; then
         awk '/^>/ {if (seqlen) print seqlen; seqlen=0; next} { seqlen += length(\$0) } END {if (seqlen) print seqlen}' "\$CONTIGS" | sort -rn > lengths.txt
         TOTAL=\$(awk '{sum+=\$1} END {print sum}' lengths.txt)
         NUM=\$(wc -l < lengths.txt)
         LONGEST=\$(head -1 lengths.txt)
-        half=\$((TOTAL / 2))
+        half=\$(((TOTAL + 1) / 2))
         cum=0; N50=0
         while read len; do
             cum=\$((cum + len))
@@ -68,7 +65,7 @@ process SPADES {
     fi
 
     printf "Metric\\tValue\\n" > spades_joint_mqc.tsv
-    printf "Number of contigs (>=1000bp)\\t\${NUM}\\n" >> spades_joint_mqc.tsv
+    printf "Number of contigs\\t\${NUM}\\n" >> spades_joint_mqc.tsv
     printf "Total assembly size (bp)\\t\${TOTAL}\\n" >> spades_joint_mqc.tsv
     printf "N50 (bp)\\t\${N50}\\n" >> spades_joint_mqc.tsv
     printf "Longest contig (bp)\\t\${LONGEST}\\n" >> spades_joint_mqc.tsv
@@ -78,7 +75,7 @@ process SPADES {
 # section_name: SPAdes Assembly
 # plot_type: table
 EOF
-    printf 'Sample\\tContigs (>=1000 bp)\\tAssembly size (bp)\\tN50 (bp)\\tLongest contig (bp)\\n' >> "${meta.id}_spades_mqc.tsv"
+    printf 'Sample\\tContigs\\tAssembly size (bp)\\tN50 (bp)\\tLongest contig (bp)\\n' >> "${meta.id}_spades_mqc.tsv"
     printf '%s\\t%s\\t%s\\t%s\\t%s\\n' '${meta.id}' "\${NUM}" "\${TOTAL}" "\${N50}" "\${LONGEST}" >> "${meta.id}_spades_mqc.tsv"
 
     cat <<-END_VERSIONS > versions.yml

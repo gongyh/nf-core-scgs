@@ -69,6 +69,16 @@ configured `--genome`. The MINIMETA workflow also assembles by default; see the
 [MINIMETA guide](../MINIMETA.md) for using `--ass false` with a preassembled
 metagenome FASTA.
 
+SCGS automatically cleans SPAdes contigs and final PASA scaffolds with
+FCS-adaptor. MINIMETA cleans both its joint assembly and imported contigs.
+Use a container profile such as `docker`. After trimming or splitting the
+contigs, the workflow retains fragments of at least 1,000 bp by default.
+Set `--fcs_adaptor_min_length` to change the cutoff. SCGS uses prokaryotic
+screening by default and eukaryotic screening with `--euk` or `--fungus`.
+Set `--fcs_adaptor_mode prok` or `--fcs_adaptor_mode euk` to override it.
+When GraphBin is enabled, it refines bins for the retained contigs that
+still match an original SPAdes graph path.
+
 Boolean options accept `true` or `false` explicitly (for example,
 `--notrim false` or `--run_cooccurrence_checkm false`). A bare flag enables
 it; invalid values are rejected.
