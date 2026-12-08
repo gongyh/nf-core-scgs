@@ -113,10 +113,20 @@ def main():
                 report.write("# id: scgs_fcs_adaptor\n# section_name: FCS-adaptor Screening\n# plot_type: table\n")
                 report.write("# pconfig:\n#   id: scgs_fcs_adaptor_table\n")
                 writer = csv.writer(report, delimiter="\t", quoting=csv.QUOTE_NONNUMERIC)
-                writer.writerow(("Sample", "Contigs with trim calls", "Contigs with exclude calls",
-                                 "Bases flagged (bp)", "Retained fragments", "Retained bases (bp)"))
-                writer.writerow((args.multiqc_sample, list(action_types.values()).count("ACTION_TRIM"),
-                                 list(action_types.values()).count("ACTION_EXCLUDE"), *metrics))
+                writer.writerow((
+                    "Sample",
+                    "Contigs with trim calls",
+                    "Contigs with exclude calls",
+                    "Bases flagged (bp)",
+                    "Retained fragments",
+                    "Retained bases (bp)",
+                ))
+                writer.writerow((
+                    args.multiqc_sample,
+                    list(action_types.values()).count("ACTION_TRIM"),
+                    list(action_types.values()).count("ACTION_EXCLUDE"),
+                    *metrics,
+                ))
     except ValueError as error:
         parser.exit(1, f"{error}\n")
 

@@ -22,8 +22,18 @@ process BLASTN {
     script:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
-    export BLASTDB=$db
-    blastn -query $contigs -db $db/nt -outfmt '6 qseqid staxids bitscore std' \
+    export BLASTDB="$db"
+    if [[ -f "$db/nt.nal" || -f "$db/nt.nin" ]]; then
+        db_name=nt
+    elif [[ -f "$db/core_nt.nal" || -f "$db/core_nt.nin" ]]; then
+        db_name=core_nt
+    else
+        echo "No core_nt or nt BLAST database found in $db (--nt_db)" >&2
+        exit 1
+    fi
+
+    echo "Searching NCBI \$db_name"
+    blastn -query "$contigs" -db "$db/\$db_name" -outfmt '6 qseqid staxids bitscore std' \
         -max_target_seqs 1 -max_hsps 1 -evalue ${evalue} \
         -num_threads ${task.cpus} -out ${prefix}_nt.out
 

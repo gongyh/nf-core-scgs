@@ -8,8 +8,14 @@ class MultiqcTable {
     }
 
     static String header(String section, String title, String columns) {
-        def lines = ["# id: ${section}", "# section_name: ${title}", '# plot_type: table',
-                     '# pconfig:', "#   id: ${section}_table", columns]
+        def lines = [
+            "# id: ${section}",
+            "# section_name: ${title}",
+            '# plot_type: table',
+            '# pconfig:',
+            "#   id: ${section}_table",
+            columns,
+        ]
         "printf '%s\\n' ${lines.collect { line -> quote(line.toString()) }.join(' ')} > ${section}_mqc.tsv"
     }
 

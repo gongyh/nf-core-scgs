@@ -288,7 +288,7 @@
                 "blastn": {
                     "type": "boolean",
                     "default": true,
-                    "description": "Enable NCBI Nt database annotation."
+                    "description": "Enable BLAST annotation with NCBI nt or core_nt."
                 },
                 "kraken": {
                     "type": "boolean",
@@ -398,7 +398,7 @@
                 "db_type": {
                     "type": "string",
                     "default": "all",
-                    "description": "Comma-separated databases to prepare: checkm2, kofam, eggnog, kraken2, kraken1, krona, gtdb, blob, metabuli, genomad, nt, bakta, pgap, dnaberts, eukcc, mdmcleaner, or all."
+                    "description": "Comma-separated databases to prepare: checkm2, kofam, eggnog, kraken2, kraken1, krona, gtdb, blob, metabuli, genomad, nt, core_nt, bakta, pgap, dnaberts, eukcc, mdmcleaner, or all. The all selection includes both nt and core_nt."
                 },
                 "genus": {
                     "type": "string",
@@ -451,7 +451,7 @@
                 },
                 "nt_db": {
                     "type": "string",
-                    "description": "Path of NCBI/NT database."
+                    "description": "Directory containing NCBI nt or core_nt. SCGS uses nt when both are present."
                 },
                 "checkm2_db": {
                     "type": "string",

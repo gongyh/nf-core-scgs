@@ -15,8 +15,9 @@ def helpMessage() {
     Database options:
     --db_type <list>              Comma-separated databases to prepare (default: all)
     Available: checkm2, kofam, eggnog, kraken2,
-                                    kraken1, krona, gtdb, blob, metabuli, genomad, nt,
+                                    kraken1, krona, gtdb, blob, metabuli, genomad, nt, core_nt,
                                     bakta, pgap, dnaberts, eukcc, mdmcleaner, all
+    'all' prepares both nt and core_nt for BLAST.
 
     Output and execution:
     --outdir <path>               Output directory for prepared databases (default: ./databases)
@@ -128,11 +129,14 @@ workflow PREPARE_DATABASES {
         log.info "Prepared GENOMAD database: ${params.outdir}/genomad_db"
     }
 
-    // NCBI nt database
-    if (db_types.contains("all") || db_types.contains("nt")) {
-        nt_download = NT_DBDOWNLOAD()
+    // NCBI nucleotide databases
+    def blast_db_names = ['nt', 'core_nt'].findAll { name ->
+        db_types.contains('all') || db_types.contains(name)
+    }
+    if (blast_db_names) {
+        nt_download = NT_DBDOWNLOAD(channel.fromList(blast_db_names))
         ch_published = ch_published.mix(nt_download.map { result -> [destination: '.', files: result.db] })
-        log.info "Prepared NCBI nt database: ${params.outdir}/nt_db"
+        blast_db_names.each { name -> log.info "Preparing NCBI ${name} database in ${params.outdir}/${name}_db" }
     }
 
     // Bakta database

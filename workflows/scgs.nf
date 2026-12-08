@@ -65,7 +65,7 @@ def helpMessage() {
 
     Annotation and ARG analyses:
     --kraken                      Run Kraken2 when --kraken2_db is available
-    --blastn                      Run NCBI nt annotation when --nt_db is available
+    --blastn                      Run BLAST annotation when --nt_db is available
     --blob                        Run BlobTools when --blob_db is available
     --acdc                        Run ACDC when --kraken1_db is available
     --eggnog                      Run EggNOG annotation when --eggnog_db is available
@@ -79,7 +79,7 @@ def helpMessage() {
     Databases and annotation resources:
     --genomad_db <path>           geNomad database
     --checkm2_db <path>           CheckM2 database
-    --nt_db <path>                NCBI nt database
+    --nt_db <path>                Directory containing NCBI nt or core_nt (nt takes priority)
     --blob_db <path>              BlobTools nodesDB.txt
     --krona_db <path>             Krona taxonomy.tab for offline use
     --uniprot_db <path>           UniProt proteomes database
@@ -364,11 +364,11 @@ if (params.genomad_db) {
     genomad_db = file("/dev/null")
 }
 
-// Configurable nt database
+// Configurable BLAST nucleotide database
 nt_db = false
 if (params.nt_db) {
     nt_db = file(params.nt_db)
-    if( !nt_db.exists() ) exit 1, "NT database not found: ${params.nt_db}"
+    if( !nt_db.exists() ) exit 1, "BLAST database directory not found: ${params.nt_db}"
 } else {
     nt_db = file("/dev/null")
 }

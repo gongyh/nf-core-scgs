@@ -33,7 +33,7 @@ post-binning reassembly output.
 ```bash
 # SCGS: mini-meta reads for one sample
 nextflow run . -profile docker --reads '/path/to/mini_R{1,2}.fastq.gz' \
-    --split --nt_db /path/to/nt --blob_db /path/to/nodesDB.txt \
+    --split --nt_db /path/to/nt_db --blob_db /path/to/nodesDB.txt \
     --gtdb /path/to/gtdb --bulk_abundance /path/to/bulk_merged.tsv
 
 # MINIMETA: mini-meta reads for joint assembly and binning

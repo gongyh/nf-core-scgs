@@ -1,25 +1,30 @@
 nextflow.enable.types = true
 
 process NT_DBDOWNLOAD {
-    tag "NCBI_nt"
+    tag "NCBI_${db_name}"
 
     conda "bioconda::blast=2.13.0"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
         'https://depot.galaxyproject.org/singularity/blast:2.13.0--hf3cf87c_0' :
         'biocontainers/blast:2.13.0--hf3cf87c_0' }"
 
+    input:
+    db_name: String
+
     output:
-    record(db: file('nt_db'))
+    record(db: file("${db_name}_db", type: 'dir'))
     topic:
     file('versions.yml') >> 'versions'
 
     script:
+    def db_dir = "${db_name}_db"
     """
-    mkdir -p nt_db
-    cd nt_db
-    echo "Downloading NCBI nt database ..."
-    update_blastdb.pl --decompress nt
-    echo "NCBI nt database downloaded successfully"
+    mkdir -p "$db_dir"
+    (
+        cd "$db_dir"
+        update_blastdb.pl --decompress "$db_name"
+        blastdbcmd -db "./$db_name" -dbtype nucl -info
+    )
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
@@ -29,7 +34,8 @@ process NT_DBDOWNLOAD {
 
     stub:
     """
-    mkdir -p nt_db
+    mkdir -p "${db_name}_db"
+    touch "${db_name}_db/${db_name}.nal"
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

@@ -22,7 +22,7 @@ nextflow run gongyh/nf-core-scgs \
 The workflow writes prepared resources to `./databases` by default and records
 the software versions used in `pipeline_info/`.
 
-To prepare every supported database, omit `--db_type` or set it to `all`:
+To prepare the default set of databases, omit `--db_type` or set it to `all`:
 
 ```bash
 nextflow run gongyh/nf-core-scgs \
@@ -35,7 +35,7 @@ nextflow run gongyh/nf-core-scgs \
 are:
 
 ```text
-checkm2, kofam, eggnog, kraken2, kraken1, krona, gtdb, blob, metabuli, genomad, nt, bakta, pgap, dnaberts, eukcc, mdmcleaner, all
+checkm2, kofam, eggnog, kraken2, kraken1, krona, gtdb, blob, metabuli, genomad, nt, core_nt, bakta, pgap, dnaberts, eukcc, mdmcleaner, all
 ```
 
 Do not use this workflow for every analysis by default. Prepare only the
@@ -47,30 +47,39 @@ The table below maps each preparation selector to its output and the pipeline
 parameter that consumes it. Paths are shown relative to the database output
 directory.
 
-| `--db_type` value | Prepared resource                           | Use it with                                                         | Workflow          |
-| ----------------- | ------------------------------------------- | ------------------------------------------------------------------- | ----------------- |
-| `checkm2`         | `checkm2_db/`                               | `--checkm2_db /path/to/checkm2_db`                                  | SCGS and MINIMETA |
-| `kofam`           | `kofam_db/profiles/` and `kofam_db/ko_list` | `--kofam_profile /path/to/profiles --kofam_kolist /path/to/ko_list` | SCGS and MINIMETA |
-| `eggnog`          | `eggnog_db/`                                | `--eggnog_db /path/to/eggnog_db`                                    | SCGS and MINIMETA |
-| `kraken2`         | `kraken2_db/`                               | `--kraken2_db /path/to/kraken2_db`                                  | SCGS              |
-| `kraken1`         | `kraken1_db/`                               | `--kraken1_db /path/to/kraken1_db`                                  | SCGS              |
-| `krona`           | `krona_db/taxonomy.tab`                     | `--krona_db /path/to/krona_db/taxonomy.tab`                         | SCGS              |
-| `gtdb`            | `gtdb_db/`                                  | `--gtdb /path/to/gtdb_db`                                           | SCGS and MINIMETA |
-| `blob`            | `blob_db/nodesDB.txt`                       | `--blob_db /path/to/blob_db/nodesDB.txt`                            | SCGS              |
-| `metabuli`        | `metabuli_db/`                              | `--metabuli_db /path/to/metabuli_db`                                | MINIMETA          |
-| `genomad`         | `db/`                                       | `--genomad_db /path/to/db`                                          | SCGS              |
-| `nt`              | `nt_db/`                                    | `--nt_db /path/to/nt_db`                                            | SCGS              |
-| `bakta`           | `bakta_db/`                                 | `--bakta_db /path/to/bakta_db`                                      | SCGS and MINIMETA |
-| `pgap`            | `pgap_db/`                                  | `--pgap_dir /path/to/pgap_db`                                       | SCGS and MINIMETA |
-| `dnaberts`        | `dnaberts_db/`                              | `--DNABERTS_dir /path/to/dnaberts_db`                               | MINIMETA          |
-| `eukcc`           | `eukcc_db/`                                 | `--eukcc_db /path/to/eukcc_db`                                      | SCGS              |
-| `mdmcleaner`      | `mdmcleaner_db/gtdb/`                      | `--mdmcleaner --mdmcleaner_db /path/to/mdmcleaner_db`                | SCGS (prokaryotic SAG) |
+| `--db_type` value | Prepared resource                           | Use it with                                                         | Workflow               |
+| ----------------- | ------------------------------------------- | ------------------------------------------------------------------- | ---------------------- |
+| `checkm2`         | `checkm2_db/`                               | `--checkm2_db /path/to/checkm2_db`                                  | SCGS and MINIMETA      |
+| `kofam`           | `kofam_db/profiles/` and `kofam_db/ko_list` | `--kofam_profile /path/to/profiles --kofam_kolist /path/to/ko_list` | SCGS and MINIMETA      |
+| `eggnog`          | `eggnog_db/`                                | `--eggnog_db /path/to/eggnog_db`                                    | SCGS and MINIMETA      |
+| `kraken2`         | `kraken2_db/`                               | `--kraken2_db /path/to/kraken2_db`                                  | SCGS                   |
+| `kraken1`         | `kraken1_db/`                               | `--kraken1_db /path/to/kraken1_db`                                  | SCGS                   |
+| `krona`           | `krona_db/taxonomy.tab`                     | `--krona_db /path/to/krona_db/taxonomy.tab`                         | SCGS                   |
+| `gtdb`            | `gtdb_db/`                                  | `--gtdb /path/to/gtdb_db`                                           | SCGS and MINIMETA      |
+| `blob`            | `blob_db/nodesDB.txt`                       | `--blob_db /path/to/blob_db/nodesDB.txt`                            | SCGS                   |
+| `metabuli`        | `metabuli_db/`                              | `--metabuli_db /path/to/metabuli_db`                                | MINIMETA               |
+| `genomad`         | `db/`                                       | `--genomad_db /path/to/db`                                          | SCGS                   |
+| `nt`              | `nt_db/`                                    | `--nt_db /path/to/nt_db`                                            | SCGS                   |
+| `core_nt`         | `core_nt_db/`                               | `--nt_db /path/to/core_nt_db`                                       | SCGS                   |
+| `bakta`           | `bakta_db/`                                 | `--bakta_db /path/to/bakta_db`                                      | SCGS and MINIMETA      |
+| `pgap`            | `pgap_db/`                                  | `--pgap_dir /path/to/pgap_db`                                       | SCGS and MINIMETA      |
+| `dnaberts`        | `dnaberts_db/`                              | `--DNABERTS_dir /path/to/dnaberts_db`                               | MINIMETA               |
+| `eukcc`           | `eukcc_db/`                                 | `--eukcc_db /path/to/eukcc_db`                                      | SCGS                   |
+| `mdmcleaner`      | `mdmcleaner_db/gtdb/`                       | `--mdmcleaner --mdmcleaner_db /path/to/mdmcleaner_db`               | SCGS (prokaryotic SAG) |
 
 `checkm2` enables CheckM2 quality assessment. In MINIMETA,
 `--run_cooccurrence_checkm` additionally runs CheckM2 on co-occurrence bins.
 
 `gtdb` enables GTDB-Tk classification when `--gtdbtk` is true (the default).
 In MINIMETA, classification runs on the final DAS Tool consensus bins.
+
+`all` prepares both `nt` and `core_nt` for BLAST. Use `--db_type nt` or
+`--db_type core_nt` to prepare one of them, or `--db_type nt,core_nt` to
+prepare both BLAST databases. Pass `nt_db/` to SCGS with `--nt_db` to use `nt`,
+or pass `core_nt_db/` to use `core_nt`. SCGS uses `nt` when both database
+prefixes are present in the specified directory.
+NCBI's `core_nt` omits some large eukaryotic chromosome assemblies, so contig
+taxonomy can differ between the two databases. [NCBI BLAST database documentation](https://blast.ncbi.nlm.nih.gov/doc/blast-help/blastdatabases.html)
 
 To prepare the MDMcleaner publication database, run:
 
