@@ -16,7 +16,9 @@ process BAKTA {
     prodigal_tf: List<Path>
 
     output:
-    record(meta: meta, bakta_dir: file("${task.ext.prefix ?: meta.id}", type: "dir"))
+    record(meta: meta, bakta_dir: file("${task.ext.prefix ?: meta.id}", type: "dir"),
+        faa: file("${task.ext.prefix ?: meta.id}/${task.ext.prefix ?: meta.id}.faa"),
+        gbk: file("${task.ext.prefix ?: meta.id}/${task.ext.prefix ?: meta.id}.gbff"))
     topic:
     file("versions.yml") >> 'versions'
 
@@ -45,6 +47,7 @@ process BAKTA {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
+    mkdir -p "${prefix}"
     touch ${prefix}/${prefix}.embl
     touch ${prefix}/${prefix}.faa
     touch ${prefix}/${prefix}.ffn

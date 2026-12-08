@@ -40,7 +40,13 @@ def helpMessage() {
     --metabuli_db <path>          Metabuli taxonomy for SemiBin2 and TaxVAMB
     --DNABERTS_dir <path>         DNABERT-S model directory; enables DCVBIN integration
 
-    Functional annotation:
+    Genome and functional annotation:
+    Final bin annotation prioritizes PGAP, then Bakta, then Prokka.
+    --pgap_dir <path>             Installed NCBI PGAP release with TaxCheck data
+    --pgap_organism <name>        NCBI genus or species name for PGAP
+    --pgap_organisms <tsv>        Per-bin PGAP organism names (id and organism columns)
+    --prokka_proteins <path>      Trusted protein FASTA for Prokka or Bakta
+    --bakta_db <path>             Bakta database directory
     --kofam                       Run KOfam annotation when profile and KO-list files are available
     --kofam_profile <path>        KOfam profile database
     --kofam_kolist <path>         KOfam KO-list file
@@ -60,7 +66,7 @@ def helpMessage() {
     """.stripIndent()
 }
 
-def display_header(summary, custom_runName, single_end) {
+def display_header(summary, custom_runName, single_end, annotation_summary) {
     // Header log info
     log.info nfcoreHeader()
     //def summary = [:]
@@ -68,6 +74,7 @@ def display_header(summary, custom_runName, single_end) {
     summary['Reads']            = params.reads
     summary['Data Type']        = single_end ? 'Single-End' : 'Paired-End'
     summary['Workflow']         = 'minimeta'
+    summary['Genome annotation'] = annotation_summary
     summary['Assembly']         = BooleanParams.value(params, 'ass') ? 'Joint SPAdes assembly (BBNORM)' : 'Preassembled FASTA'
     if (params.fasta) summary['Fasta'] = params.fasta
     summary['FCS-adaptor'] = "${params.fcs_adaptor_mode ?: 'prok'}, minimum ${params.fcs_adaptor_min_length} bp after cleaning"
@@ -149,7 +156,7 @@ include { DAS_TOOL                          } from '../modules/local/das_tool'
 include { CHECKM2                           } from '../modules/local/checkm2'
 include { GTDBTK                            } from '../modules/local/gtdbtk'
 include { BULK_SPECIES_DOMINANCE             } from '../modules/local/bulk_species_dominance'
-include { PROKKA                            } from '../modules/local/prokka'
+include { ANNOTATE_PROKARYOTIC_GENOMES      } from '../subworkflows/local/annotate_prokaryotic_genomes'
 include { KOFAMSCAN                         } from '../modules/local/kofamscan'
 include { EGGNOG                            } from '../modules/local/eggnog'
 include { PREPARE_REASSEMBLY_TARGETS        } from '../modules/local/reassembly'
@@ -223,6 +230,7 @@ if (BooleanParams.value(params, 'gtdbtk') && params.gtdb) {
     gtdb = file(params.gtdb, type: 'dir', checkIfExists: true)
     if (bulk_abundance && !gtdb.isDirectory()) exit 1, '--gtdb must be a GTDB-Tk database directory for --bulk_abundance'
 }
+annotation_options = ProkaryoticAnnotationParams.resolve(params, log, gtdb.isDirectory())
 
 //kofam database
 kofam_profile = false
@@ -303,7 +311,7 @@ if(params.readPaths){
 summary = [:]
 
 
-    display_header(summary, custom_runName, single_end)
+    display_header(summary, custom_runName, single_end, annotation_options.summary)
     ch_published = channel.empty()
     ch_multiqc_files = channel.empty()
 
@@ -499,9 +507,11 @@ summary = [:]
     ch_bins_for_checkm2 = ch_bin_files.collect().filter { bin_files -> !bin_files.isEmpty() }
 
     // GTDB-Tk classification of final consensus bins.
+    ch_annotation_taxa = channel.empty()
     if (BooleanParams.value(params, 'gtdbtk') && params.gtdb) {
         ch_bins_for_gtdb = ch_bins_for_checkm2.map { bin_files -> bin_files.toSet() }
         gtdbtk = GTDBTK(ch_bins_for_gtdb, gtdb)
+        if (gtdb.isDirectory()) ch_annotation_taxa = gtdbtk.map { result -> result.taxa }
         ch_multiqc_files = ch_multiqc_files.mix(gtdbtk.map { result -> result.mqc_tsv }.ifEmpty([]))
         ch_published = ch_published.mix(gtdbtk.map { result -> [destination: 'gtdb', files: result] })
         if (bulk_abundance) {
@@ -531,31 +541,24 @@ summary = [:]
         ch_multiqc_checkm2 = channel.empty()
     }
     //
-    ch_bins_for_prokka = ch_bin_files.map { bin_file ->
-        [ [id: bin_file.baseName], bin_file ]
+    ch_bins_for_annotation = ch_bin_files.map { bin_file ->
+        tuple([id: bin_file.baseName], bin_file)
     }
 
-    //PROKKA
-    prokka = PROKKA(ch_bins_for_prokka, [] as List<Path>)
-    ch_published = ch_published.mix(prokka.map { result -> [destination: 'prokka', files: result] })
-
-    ch_prokka_for_annot = prokka
-        .filter { result ->
-            def faa = result.faa
-            faa != null && faa.exists() && faa.size() > 0
-        }
-        .map { result -> tuple(result.meta, result.faa) }
+    ANNOTATE_PROKARYOTIC_GENOMES(ch_bins_for_annotation, ch_annotation_taxa, annotation_options)
+    ch_published = ch_published.mix(ANNOTATE_PROKARYOTIC_GENOMES.out.published)
+    ch_annotation_proteins = ANNOTATE_PROKARYOTIC_GENOMES.out.proteins
 
     // KOFAMSCAN
     if (BooleanParams.value(params, 'kofam') && params.kofam_profile && params.kofam_kolist) {
-        kofamscan = KOFAMSCAN(ch_prokka_for_annot, kofam_profile, kofam_kolist)
+        kofamscan = KOFAMSCAN(ch_annotation_proteins, kofam_profile, kofam_kolist)
         ch_multiqc_files = ch_multiqc_files.mix(kofamscan.map { result -> result.mqc_tsv }.collect().ifEmpty([]))
         ch_published = ch_published.mix(kofamscan.map { result -> [destination: 'kofam', files: result] })
     }
 
     // EGGNOG
     if (BooleanParams.value(params, 'eggnog') && params.eggnog_db) {
-        eggnog = EGGNOG(ch_prokka_for_annot, eggnog_db)
+        eggnog = EGGNOG(ch_annotation_proteins, eggnog_db)
         ch_multiqc_files = ch_multiqc_files.mix(eggnog.map { result -> result.mqc_tsv }.collect().ifEmpty([]))
         ch_published = ch_published.mix(eggnog.map { result -> [destination: 'eggnog', files: result] })
     }

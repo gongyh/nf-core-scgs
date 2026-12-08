@@ -15,6 +15,7 @@
   - [`--reads`](#--reads)
   - [`--singleEnd`](#--singleend)
   - [`--bulk_abundance`](#--bulk_abundance)
+- [Genome annotation](#genome-annotation)
 - [Reference genomes](#reference-genomes)
   - [`--genome` (using iGenomes)](#--genome-using-igenomes)
   - [`--fasta`](#--fasta)
@@ -165,6 +166,40 @@ Supply a merged Sylph `relative_abundance` TSV to report whether the species
 recovered by SCGS or MINIMETA are dominant in each bulk sample. This step is
 disabled by default. See [bulk species dominance](bulk_species_dominance.md)
 for the required taxonomy inputs, thresholds, and examples for both workflows.
+
+## Genome annotation
+
+Both workflows pick the first available annotator for each prokaryotic genome
+in the order PGAP, Bakta, Prokka. SCGS annotates the cleaned assembly, or the
+bacterial bins that pass the split quality filters with `--split`. SCGS uses
+AUGUSTUS in the eukaryotic branch. MINIMETA annotates the final DAS Tool bins.
+KOfam and EggNOG use the selected annotator's proteins when configured.
+
+- **PGAP** requires its annotation and TaxCheck reference data. Prepare both
+  with `--prepare_databases --db_type pgap` and pass the resulting `pgap_db/`
+  directory as `--pgap_dir`. An existing installation can also be used by
+  passing the directory containing `VERSION` and `input-<version>/`.
+  Use a container profile to run PGAP. Nextflow uses
+  `docker.io/ncbi/pgap:2026-06-18.build8602` with reference data from the
+  same release. The workflow
+  requests draft annotations and writes them under `pgap/<id>/`. [Database preparation](configuration/databases.md#prepare-databases) · [NCBI PGAP installation](https://github.com/ncbi/pgap/wiki/Installation)
+- **Bakta** uses the compatible database supplied via `--bakta_db` and writes
+  to `bakta/`. The parameter accepts the database directory itself or the
+  directory containing the downloaded `db/` or `db-light/`.
+- **Prokka** requires no additional database and writes to `prokka/`. Both
+  Prokka and Bakta accept a trusted protein FASTA via `--prokka_proteins`.
+
+With `--gtdb` and GTDB-Tk enabled, the workflows use the reported genus as
+the starting name for PGAP. The container runs TaxCheck and uses the
+high-confidence species name found by ANI for annotation. Genomes without a usable
+genus or a high-confidence ANI match go to Bakta when its database is
+available and to Prokka otherwise. [NCBI PGAP inputs](https://github.com/ncbi/pgap/wiki/Input-Files)
+
+For explicit starting names, supply `--pgap_organism` for the run or
+`--pgap_organisms` for individual genomes. The tab-separated file has the
+header `id<TAB>organism`. Use the SCGS sample ID for an unsplit assembly and
+the FASTA basename without its extension for a final bin. The lookup order is
+the per-ID name, the shared name, and then the GTDB-Tk genus.
 
 ## Reference genomes
 

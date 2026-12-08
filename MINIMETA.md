@@ -18,6 +18,8 @@ Run MINIMETA by adding `--minimeta`:
 nextflow run gongyh/nf-core-scgs \
     --minimeta \
     --reads 'data/*_R{1,2}.fastq.gz' \
+    --pgap_dir /shared/pgap \
+    --gtdb /shared/gtdb \
     --outdir results/minimeta \
     -profile docker
 ```
@@ -25,6 +27,11 @@ nextflow run gongyh/nf-core-scgs \
 The workflow requires Nextflow 26.04.0 or later. Substitute `docker` with an
 appropriate supported execution profile, such as `singularity`, `apptainer`,
 or `conda`.
+
+MINIMETA uses the GTDB-Tk genus as the starting name for PGAP. PGAP TaxCheck
+uses ANI to identify a high-confidence species match. Bins without a usable
+genus or a high-confidence match go to Bakta if `--bakta_db` is available and
+to Prokka otherwise. [Genome annotation options](docs/usage.md#genome-annotation)
 
 To run the bundled MINIMETA test dataset from a local checkout:
 
@@ -118,7 +125,7 @@ internal hits skipped by the scanner's built-in cleanup.
 4. Builds single-sample and multi-sample coverage features.
 5. Produces bins with co-occurrence binning and SemiBin2. TaxVAMB and DCVBIN are enabled when their respective resources are provided.
 6. Consolidates available bin sets with DAS Tool.
-7. Runs CheckM2 and GTDB-Tk on final DAS Tool bins, Prokka, and optional KOfam and EggNOG annotation when their databases are configured.
+7. Annotates final DAS Tool bins with PGAP, Prokka, or Bakta. Runs CheckM2, GTDB-Tk, KOfam, and EggNOG when their databases are configured.
 8. Generates a MultiQC report and software-version report.
 
 ## MINIMETA Parameters
@@ -146,6 +153,10 @@ internal hits skipped by the scanner's built-in cleanup.
 | `--metabuli_db <path>`                    | unset       | Metabuli taxonomy for SemiBin2 and TaxVAMB.                      |
 | `--DNABERTS_dir <path>`                   | unset       | Enable the DCVBIN integration.                                   |
 | `--kofam`                                 | `true`      | Enable KOfam annotation when both KOfam resources are supplied.  |
+| `--pgap_dir`                              | unset       | Installed PGAP release with TaxCheck data.                       |
+| `--pgap_organisms`                        | unset       | TSV mapping final bin IDs to NCBI organism names for PGAP.       |
+| `--pgap_organism`                         | unset       | Shared NCBI organism name for bins without a TSV entry.          |
+| `--bakta_db`                              | unset       | Bakta database for bins without PGAP resources.                  |
 | `--kofam_profile <path>`                  | unset       | KOfam profile database.                                          |
 | `--kofam_kolist <path>`                   | unset       | KOfam KO-list file.                                              |
 | `--eggnog`                                | `true`      | Enable EggNOG annotation when `--eggnog_db` is supplied.         |
@@ -213,7 +224,8 @@ MINIMETA publishes its results below `--outdir`. Key directories include:
 | `binning/das_tool/`                        | Consolidated bin set produced by DAS Tool.                                                              |
 | `CheckM2/`                                 | CheckM2 quality-assessment output, when configured.                                                     |
 | `bulk_species_dominance/`                  | Per-bulk-sample dominance and cross-sample species summaries, when configured.                          |
-| `prokka/`, `kofam/`, and `eggnog/`         | Bin annotation results when enabled.                                                                    |
+| `pgap/`, `bakta/`, and `prokka/`           | Results from the annotators used for each bin.                                                           |
+| `kofam/` and `eggnog/`                    | Functional annotation results when enabled.                                                             |
 | `MultiQC/`                                 | MultiQC report, parsed data, plots, and version information.                                            |
 | `pipeline_info/`                           | Collated software versions.                                                                             |
 

@@ -16,7 +16,7 @@ def helpMessage() {
     --db_type <list>              Comma-separated databases to prepare (default: all)
     Available: checkm2, kofam, eggnog, kraken2,
                                     kraken1, krona, gtdb, blob, metabuli, genomad, nt,
-                                    bakta, dnaberts, eukcc, all
+                                    bakta, pgap, dnaberts, eukcc, all
 
     Output and execution:
     --outdir <path>               Output directory for prepared databases (default: ./databases)
@@ -39,6 +39,7 @@ include { METABULI_DBDOWNLOAD       } from '../modules/local/metabuli_download'
 include { GENOMAD_DBDOWNLOAD        } from '../modules/local/genomad_download'
 include { NT_DBDOWNLOAD             } from '../modules/local/nt_download'
 include { BAKTA_DBDOWNLOAD          } from '../modules/local/bakta_download'
+include { PGAP_DBDOWNLOAD           } from '../modules/local/pgap_download'
 include { KRAKEN1_DBDOWNLOAD        } from '../modules/local/kraken1_download'
 include { KTUPDATETAXONOMY as KRONA_DBDOWNLOAD } from '../modules/local/ktupdatetaxonomy'
 include { DNABERTS_DBDOWNLOAD       } from '../modules/local/dnaberts_download'
@@ -51,7 +52,6 @@ include { GET_SOFTWARE_VERSIONS     } from '../modules/local/get_software_versio
 workflow PREPARE_DATABASES {
     main:
     BooleanParams.validate(params)
-    params.outdir = "./databases"
     params.db_type = "all"
     ch_published = channel.empty()
 
@@ -139,6 +139,13 @@ workflow PREPARE_DATABASES {
         bakta_download = BAKTA_DBDOWNLOAD()
         ch_published = ch_published.mix(bakta_download.map { result -> [destination: '.', files: result.db] })
         log.info "Prepared Bakta database: ${params.outdir}/bakta_db"
+    }
+
+    // PGAP annotation and TaxCheck data
+    if (db_types.contains("all") || db_types.contains("pgap")) {
+        pgap_download = PGAP_DBDOWNLOAD()
+        ch_published = ch_published.mix(pgap_download.map { result -> [destination: '.', files: result.db] })
+        log.info "Preparing PGAP database in ${params.outdir}/pgap_db"
     }
 
     // DNABERT-S model

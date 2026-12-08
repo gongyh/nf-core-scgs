@@ -263,6 +263,18 @@
                     "default": false,
                     "description": "Call acquired ARG?"
                 },
+                "pgap_dir": {
+                    "type": "string",
+                    "description": "Shared directory containing VERSION and the installed NCBI PGAP and TaxCheck reference data."
+                },
+                "pgap_organism": {
+                    "type": "string",
+                    "description": "Default NCBI Taxonomy genus or species name for PGAP."
+                },
+                "pgap_organisms": {
+                    "type": "string",
+                    "description": "TSV with id and organism columns for assigning an NCBI Taxonomy name to each bin."
+                },
                 "kofam": {
                     "type": "boolean",
                     "default": true,
@@ -386,7 +398,7 @@
                 "db_type": {
                     "type": "string",
                     "default": "all",
-                    "description": "Comma-separated databases to prepare: checkm2, kofam, eggnog, kraken2, kraken1, krona, gtdb, blob, metabuli, genomad, nt, bakta, dnaberts, eukcc, or all."
+                    "description": "Comma-separated databases to prepare: checkm2, kofam, eggnog, kraken2, kraken1, krona, gtdb, blob, metabuli, genomad, nt, bakta, pgap, dnaberts, eukcc, or all."
                 },
                 "genus": {
                     "type": "string",
@@ -435,7 +447,7 @@
                 },
                 "prokka_proteins": {
                     "type": "string",
-                    "description": "Path of protein fasta file for Prokka."
+                    "description": "Optional trusted protein FASTA for Prokka or Bakta."
                 },
                 "nt_db": {
                     "type": "string",

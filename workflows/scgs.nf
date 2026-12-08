@@ -87,8 +87,12 @@ def helpMessage() {
     --eggnog_db <path>            EggNOG database
     --kofam_profile <path>        KOfam profile database
     --kofam_kolist <path>         KOfam KO-list file
-    --prokka_proteins <path>      Trusted proteins FASTA for Prokka
-    --bakta_db <path>             Bakta database
+    Prokaryotic genome annotation prioritizes PGAP, then Bakta, then Prokka.
+    --pgap_dir <path>             Installed NCBI PGAP release with TaxCheck data
+    --pgap_organism <name>        NCBI genus or species name for PGAP
+    --pgap_organisms <tsv>        Per-bin PGAP organism names (id and organism columns)
+    --prokka_proteins <path>      Trusted protein FASTA for Prokka or Bakta
+    --bakta_db <path>             Bakta database directory
     --eukcc_db <path>             EukCC database
     --gtdb <path>                 GTDB database
     --bulk_abundance <path>       Optional Sylph bulk relative-abundance TSV (requires --split and GTDB-Tk)
@@ -215,15 +219,14 @@ include { REBLOBTOOLS           } from '../modules/local/reblobtools'
 include { ACDC                  } from '../modules/local/acdc'
 include { TSNE                  } from '../modules/local/tsne'
 include { PROKKA                } from '../modules/local/prokka'
-include { BAKTA                 } from '../modules/local/bakta'
-include { PRODIGAL              } from '../modules/local/prodigal'
+include { ANNOTATE_PROKARYOTIC_GENOMES } from '../subworkflows/local/annotate_prokaryotic_genomes'
 include { UNIOP                 } from '../modules/local/uniop'
 include { PROMPREDICT           } from '../modules/local/prompredict'
 include { PHISPY                } from '../modules/local/phispy'
 include { AUGUSTUS              } from '../modules/local/augustus'
 include { EUKCC                 } from '../modules/local/eukcc'
 include { EGGNOG                } from '../modules/local/eggnog'
-include { KOFAMSCAN             } from '../modules/local/kofamscan'
+include { KOFAMSCAN; KOFAMSCAN as KOFAMSCAN_FOR_SPLIT } from '../modules/local/kofamscan'
 include { STARAMR               } from '../modules/local/staramr'
 include { SPLIT_CHECKM          } from '../modules/local/split_checkm'
 include { SPLIT_CHECKM_EUKCC    } from '../modules/local/split_checkm_eukcc'
@@ -262,7 +265,6 @@ params.gff = false
 params.vcf = false
 params.graph_vcf = null
 params.genomad_db = null
-params.prokka_proteins = null
 params.nt_db = null
 params.uniprot_db = null
 params.uniprot_taxids = null
@@ -274,7 +276,6 @@ params.eggnog_db = null
 params.eukcc_db = null
 params.checkm2_db = null
 params.gtdb = null
-params.bakta_db = null
 params.mgpg_db = null
 params.coreGenesFile = null
 params.host_ref = null
@@ -343,14 +344,6 @@ if (params.genomad_db) {
     if( !genomad_db.exists() ) exit 1, "Genomad database not found: ${params.genomad_db}"
 } else {
     genomad_db = file("/dev/null")
-}
-
-// Prokka trusted proteins database
-prokka_proteins = []
-if (params.prokka_proteins) {
-    def faa = file(params.prokka_proteins)
-    if( !prokka_proteins.exists() ) exit 1, "Protein database not found: ${params.prokka_proteins}"
-    prokka_proteins = [faa]
 }
 
 // Configurable nt database
@@ -449,15 +442,8 @@ if (params.gtdb) {
 } else {
     gtdb = file("/dev/null")
 }
-
-// Configure bakta database
-bakta_db = false
-if (params.bakta_db) {
-    bakta_db  = file(params.bakta_db)
-    if ( !bakta_db.exists() ) exit 1, "Bakta database not found: ${params.bakta_db}"
-} else {
-    bakta_db = file("/dev/null")
-}
+gtdb_enabled = BooleanParams.value(params, 'gtdbtk') && params.gtdb
+annotation_options = !euk && ass ? ProkaryoticAnnotationParams.resolve(params, log, gtdb_enabled && gtdb.isDirectory()) : [:]
 
 // Configure pangenome database
 mgpg_db = false
@@ -584,6 +570,7 @@ if (params.refs_fna) {
 
 summary = [:]
 
+    if (ass) summary['Genome annotation'] = euk ? 'AUGUSTUS' : annotation_options.summary
     display_header(summary, custom_runName, single_end)
     ch_published = channel.empty()
     ch_multiqc_remap = channel.empty()
@@ -1007,61 +994,28 @@ summary = [:]
         }
     }
 
-    faa = channel.empty()
-    prokka_for_split  = channel.empty()
-    ch_multiqc_prokka = channel.empty()
-    if (!euk) {
-        prokka = PROKKA(ctg, prokka_proteins)
-        ch_published = ch_published.mix(prokka.map { result -> [destination: 'prokka', files: result] })
-        if (params.bakta_db) {
-            bakta = BAKTA(
-                ctg,
-                bakta_db,
-                prokka_proteins,
-                [] as List<Path>
+    split_enabled = BooleanParams.value(params, 'split')
+    kofam_enabled = BooleanParams.value(params, 'kofam') && params.kofam_profile && params.kofam_kolist
+    prokka_for_split = channel.empty()
+    kofam_for_split = channel.empty()
+    if (split_enabled && !annotation_options.pgap && annotation_options.fallback == 'prokka') {
+        // Keep the assembly-level gene and KO lists used by the split reports.
+        assembly_prokka = PROKKA(ctg, annotation_options.proteins)
+        prokka_for_split = assembly_prokka.map { result -> result.prokka_for_split }
+        if (kofam_enabled) {
+            assembly_kofam = KOFAMSCAN_FOR_SPLIT(
+                assembly_prokka.map { result -> tuple(result.meta, result.faa) },
+                kofam_profile, kofam_kolist
             )
-            ch_published = ch_published.mix(bakta.map { result -> [destination: 'bakta', files: result] })
+            kofam_for_split = assembly_kofam.flatMap { result -> result.txt }
         }
+    }
+
+    if (!euk) {
         uniop = UNIOP(ctg)
         prompredict = PROMPREDICT(ctg)
-        phispy = PHISPY(prokka.map { result -> tuple(result.meta, result.gbk) })
         ch_published = ch_published.mix(uniop.map { result -> [destination: 'operons', files: result] })
         ch_published = ch_published.mix(prompredict.map { result -> [destination: 'promoters', files: result] })
-        ch_published = ch_published.mix(phispy.map { result -> [destination: 'prophages', files: result] })
-        faa = prokka.map { result -> tuple(result.meta, result.faa) }
-        prokka_for_split = prokka.map { result -> tuple(result.meta, result.prokka_for_split) }
-        ch_multiqc_prokka = prokka_for_split
-    } else {
-        augustus = AUGUSTUS(ctg)
-        ch_published = ch_published.mix(augustus.map { result -> [destination: 'augustus', files: result] })
-        faa = augustus.map { result -> tuple(result.meta, result.faa) }
-        eukcc = EUKCC(
-            ctg,
-            eukcc_db
-        )
-        ch_published = ch_published.mix(eukcc.map { result -> [destination: 'eukcc', files: result] })
-    }
-
-    if (BooleanParams.value(params, 'eggnog') && params.eggnog_db) {
-        eggnog = EGGNOG(
-            faa,
-            eggnog_db
-        )
-        ch_multiqc_eggnog = eggnog.map { result -> result.mqc_tsv }
-        ch_published = ch_published.mix(eggnog.map { result -> [destination: 'eggnog', files: result] })
-    }
-
-    // KOFAMSCAN
-    kofam_scan = channel.empty()
-    if (BooleanParams.value(params, 'kofam') && params.kofam_profile && params.kofam_kolist) {
-        kofamscan = KOFAMSCAN(
-            faa,
-            kofam_profile,
-            kofam_kolist
-        )
-        ch_multiqc_kofam = kofamscan.map { result -> result.mqc_tsv }
-        kofam_scan = kofamscan.flatMap { result -> result.txt }
-        ch_published = ch_published.mix(kofamscan.map { result -> [destination: 'kofam', files: result] })
     }
 
     // STARAMR
@@ -1076,15 +1030,15 @@ summary = [:]
     }
 
     ch_multiqc_gtdb = channel.empty()
-    if (BooleanParams.value(params, 'split')) {
-        split_fa = channel.empty()
+    split_fa = channel.empty()
+    if (split_enabled) {
         bin_csv = channel.empty()
         if (BooleanParams.value(params, 'split_euk') && params.eukcc_db) {
             split_checkm_eukcc = SPLIT_CHECKM_EUKCC(
                 ctg1000.collect { entry -> entry[1] },
                 tax_split.collect { entry -> entry[1] },
-                prokka_for_split.collect { entry -> entry[1] }.ifEmpty([]),
-                kofam_scan.collect().ifEmpty([]),
+                prokka_for_split.collect().ifEmpty([]),
+                kofam_for_split.collect().ifEmpty([]),
                 eukcc_db,
                 params.split_bac_level,
                 params.split_euk_level
@@ -1096,8 +1050,8 @@ summary = [:]
             split_checkm = SPLIT_CHECKM(
                 ctg1000.collect { entry -> entry[1] },
                 tax_split.collect { entry -> entry[1] },
-                prokka_for_split.collect { entry -> entry[1] }.ifEmpty([]),
-                kofam_scan.collect().ifEmpty([]),
+                prokka_for_split.collect().ifEmpty([]),
+                kofam_for_split.collect().ifEmpty([]),
                 params.split_bac_level,
                 params.split_euk_level
             )
@@ -1117,23 +1071,57 @@ summary = [:]
             ch_published = ch_published.mix(graphbin.map { result -> [destination: 'graphbin', files: result] })
         }
 
-        if (BooleanParams.value(params, 'gtdbtk') && params.gtdb) {
-            gtdbtk = GTDBTK(
-                split_fa,
-                gtdb
+    }
+
+    final_genomes = split_enabled ? split_fa.flatMap { bins -> bins }.map { bin ->
+        tuple([id: bin.baseName], bin)
+    } : ctg
+    ch_annotation_taxa = channel.empty()
+    if (gtdb_enabled && (split_enabled || (annotation_options.pgap && gtdb.isDirectory()))) {
+        ch_final_fastas = final_genomes.map { _meta, genome_fasta -> genome_fasta }.toList()
+            .filter { fastas -> !fastas.isEmpty() }.map { fastas -> fastas.toSet() }
+        gtdbtk = GTDBTK(ch_final_fastas, gtdb)
+        if (gtdb.isDirectory()) ch_annotation_taxa = gtdbtk.map { result -> result.taxa }
+        ch_multiqc_gtdb = gtdbtk.map { result -> result.mqc_tsv }
+        ch_published = ch_published.mix(gtdbtk.map { result -> [destination: 'gtdb', files: result] })
+        if (bulk_abundance) {
+            bulk_dominance = BULK_SPECIES_DOMINANCE(
+                bulk_abundance,
+                gtdbtk.map { result -> result.out },
+                bulk_species_options.top_n,
+                bulk_species_options.min_pct
             )
-            ch_multiqc_gtdb = gtdbtk.map { result -> result.mqc_tsv }
-            ch_published = ch_published.mix(gtdbtk.map { result -> [destination: 'gtdb', files: result] })
-            if (bulk_abundance) {
-                bulk_dominance = BULK_SPECIES_DOMINANCE(
-                    bulk_abundance,
-                    gtdbtk.map { result -> result.out },
-                    bulk_species_options.top_n,
-                    bulk_species_options.min_pct
-                )
-                ch_published = ch_published.mix(bulk_dominance.map { result -> [destination: 'bulk_species_dominance', files: result] })
-            }
+            ch_published = ch_published.mix(bulk_dominance.map { result -> [destination: 'bulk_dominance', files: result] })
         }
+    }
+
+    faa = channel.empty()
+    ch_multiqc_prokka = channel.empty()
+    if (euk) {
+        augustus = AUGUSTUS(ctg)
+        ch_published = ch_published.mix(augustus.map { result -> [destination: 'augustus', files: result] })
+        faa = augustus.map { result -> tuple(result.meta, result.faa) }
+        eukcc = EUKCC(ctg, eukcc_db)
+        ch_published = ch_published.mix(eukcc.map { result -> [destination: 'eukcc', files: result] })
+    } else if (ass) {
+        ANNOTATE_PROKARYOTIC_GENOMES(final_genomes, ch_annotation_taxa, annotation_options)
+        ch_published = ch_published.mix(ANNOTATE_PROKARYOTIC_GENOMES.out.published)
+        faa = ANNOTATE_PROKARYOTIC_GENOMES.out.proteins
+        ch_multiqc_prokka = ANNOTATE_PROKARYOTIC_GENOMES.out.prokka_multiqc
+        phispy = PHISPY(ANNOTATE_PROKARYOTIC_GENOMES.out.genbank)
+        ch_published = ch_published.mix(phispy.map { result -> [destination: 'prophages', files: result] })
+    }
+
+    if (BooleanParams.value(params, 'eggnog') && params.eggnog_db) {
+        eggnog = EGGNOG(faa, eggnog_db)
+        ch_multiqc_eggnog = eggnog.map { result -> result.mqc_tsv }
+        ch_published = ch_published.mix(eggnog.map { result -> [destination: 'eggnog', files: result] })
+    }
+
+    if (kofam_enabled) {
+        kofamscan = KOFAMSCAN(faa, kofam_profile, kofam_kolist)
+        ch_multiqc_kofam = kofamscan.map { result -> result.mqc_tsv }
+        ch_published = ch_published.mix(kofamscan.map { result -> [destination: 'kofam', files: result] })
     }
 
     ch_multiqc_versions = channel.empty()
@@ -1176,7 +1164,7 @@ summary = [:]
     ch_multiqc_files = ch_multiqc_files.mix(ch_multiqc_quast.collect().ifEmpty([]))
     ch_multiqc_files = ch_multiqc_files.mix(ch_multiqc_quast_spades.collect().ifEmpty([]))
     ch_multiqc_files = ch_multiqc_files.mix(ch_multiqc_spades.collect().ifEmpty([]))
-    ch_multiqc_files = ch_multiqc_files.mix(ch_multiqc_prokka.collect { entry -> entry[1] }.ifEmpty([]))
+    ch_multiqc_files = ch_multiqc_files.mix(ch_multiqc_prokka.collect().ifEmpty([]))
     ch_multiqc_files = ch_multiqc_files.mix(ch_multiqc_kraken.collect { entry -> entry[1] }.ifEmpty([]))
     ch_multiqc_files = ch_multiqc_files.mix(ch_multiqc_remap.collect().ifEmpty([]))
     ch_multiqc_files = ch_multiqc_files.mix(ch_multiqc_eggnog.collect().ifEmpty([]))

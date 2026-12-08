@@ -35,7 +35,7 @@ nextflow run gongyh/nf-core-scgs \
 are:
 
 ```text
-checkm2, kofam, eggnog, kraken2, kraken1, krona, gtdb, blob, metabuli, genomad, nt, bakta, dnaberts, eukcc, all
+checkm2, kofam, eggnog, kraken2, kraken1, krona, gtdb, blob, metabuli, genomad, nt, bakta, pgap, dnaberts, eukcc, all
 ```
 
 Do not use this workflow for every analysis by default. Prepare only the
@@ -60,7 +60,8 @@ directory.
 | `metabuli`        | `metabuli_db/`                              | `--metabuli_db /path/to/metabuli_db`                                | MINIMETA          |
 | `genomad`         | `db/`                                       | `--genomad_db /path/to/db`                                          | SCGS              |
 | `nt`              | `nt_db/`                                    | `--nt_db /path/to/nt_db`                                            | SCGS              |
-| `bakta`           | `bakta_db/`                                 | `--bakta_db /path/to/bakta_db`                                      | SCGS              |
+| `bakta`           | `bakta_db/`                                 | `--bakta_db /path/to/bakta_db`                                      | SCGS and MINIMETA |
+| `pgap`            | `pgap_db/`                                  | `--pgap_dir /path/to/pgap_db`                                       | SCGS and MINIMETA |
 | `dnaberts`        | `dnaberts_db/`                              | `--DNABERTS_dir /path/to/dnaberts_db`                               | MINIMETA          |
 | `eukcc`           | `eukcc_db/`                                 | `--eukcc_db /path/to/eukcc_db`                                      | SCGS              |
 
@@ -69,6 +70,12 @@ directory.
 
 `gtdb` enables GTDB-Tk classification when `--gtdbtk` is true (the default).
 In MINIMETA, classification runs on the final DAS Tool consensus bins.
+
+`pgap` downloads the annotation and TaxCheck data for the pinned NCBI PGAP image.
+To prepare just these files, run
+`nextflow run gongyh/nf-core-scgs --prepare_databases --db_type pgap -profile docker`
+and pass the resulting `./databases/pgap_db` as `--pgap_dir`. Nextflow runs
+TaxCheck and annotation in the matching PGAP container. [NCBI PGAP installation](https://github.com/ncbi/pgap/wiki/Installation)
 
 `metabuli` provides shared contig taxonomy for SemiBin2 semi-supervised
 training and the optional TaxVAMB branch. Without this database, SemiBin2
@@ -94,6 +101,7 @@ params {
     genomad_db    = '/shared/scgs-databases/db'
     nt_db         = '/shared/scgs-databases/nt_db'
     bakta_db      = '/shared/scgs-databases/bakta_db'
+    pgap_dir      = '/shared/scgs-databases/pgap_db'
     DNABERTS_dir  = '/shared/scgs-databases/dnaberts_db'
     eukcc_db      = '/shared/scgs-databases/eukcc_db'
     kofam_profile = '/shared/scgs-databases/kofam_db/profiles'
@@ -124,7 +132,7 @@ must obtain and configure the following independently when needed:
 | Resource                                      | Parameter                          | Used for                         |
 | --------------------------------------------- | ---------------------------------- | -------------------------------- |
 | UniProt protein database and taxonomy mapping | `--uniprot_db`, `--uniprot_taxids` | DIAMOND and BlobTools annotation |
-| Trusted Prokka proteins                       | `--prokka_proteins`                | Prokka annotation                |
+| Trusted protein FASTA                         | `--prokka_proteins`                | Prokka or Bakta annotation       |
 | MGPG database                                 | `--mgpg_db`                        | Pangenome analysis               |
 
 See the [SCGS usage guide](../usage.md) and the
