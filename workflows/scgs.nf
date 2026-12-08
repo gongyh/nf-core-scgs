@@ -1104,7 +1104,7 @@ summary = [:]
         eukcc = EUKCC(ctg, eukcc_db)
         ch_published = ch_published.mix(eukcc.map { result -> [destination: 'eukcc', files: result] })
     } else if (ass) {
-        ANNOTATE_PROKARYOTIC_GENOMES(final_genomes, ch_annotation_taxa, annotation_options)
+        ANNOTATE_PROKARYOTIC_GENOMES(final_genomes, ch_annotation_taxa.toList(), annotation_options)
         ch_published = ch_published.mix(ANNOTATE_PROKARYOTIC_GENOMES.out.published)
         faa = ANNOTATE_PROKARYOTIC_GENOMES.out.proteins
         ch_multiqc_prokka = ANNOTATE_PROKARYOTIC_GENOMES.out.prokka_multiqc

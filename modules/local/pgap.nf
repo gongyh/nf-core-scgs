@@ -1,6 +1,6 @@
 nextflow.enable.types = true
 
-def shellQuote(String value) {
+def shellQuote(value: String) {
     return "'" + value.replace("'", "'\"'\"'") + "'"
 }
 

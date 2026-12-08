@@ -7,7 +7,7 @@ include { PROKKA } from '../../modules/local/prokka'
 workflow ANNOTATE_PROKARYOTIC_GENOMES {
     take:
     genomes: Channel<Tuple>
-    gtdb_taxa: Channel<Path>
+    gtdb_taxa: Value<List<Path>>
     options: Map
 
     main:
@@ -18,7 +18,9 @@ workflow ANNOTATE_PROKARYOTIC_GENOMES {
     fallback_genomes = genomes
     if (options.pgap) {
         def pgap_options = options.pgap
-        gtdb_genera = gtdb_taxa.map { taxa -> ProkaryoticAnnotationParams.readGtdbGenera(taxa) }.ifEmpty([:]).first()
+        gtdb_genera = gtdb_taxa.map { reports ->
+            reports.isEmpty() ? [:] : ProkaryoticAnnotationParams.readGtdbGenera(reports[0])
+        }
         genomes_by_organism = genomes.combine(gtdb_genera).map { meta, fasta, genera ->
             def organism = pgap_options.organisms[meta.id.toString()] ?: pgap_options.organism ?: genera[fasta.baseName] ?: ''
             tuple(meta, fasta, organism as String)

@@ -545,7 +545,7 @@ summary = [:]
         tuple([id: bin_file.baseName], bin_file)
     }
 
-    ANNOTATE_PROKARYOTIC_GENOMES(ch_bins_for_annotation, ch_annotation_taxa, annotation_options)
+    ANNOTATE_PROKARYOTIC_GENOMES(ch_bins_for_annotation, ch_annotation_taxa.toList(), annotation_options)
     ch_published = ch_published.mix(ANNOTATE_PROKARYOTIC_GENOMES.out.published)
     ch_annotation_proteins = ANNOTATE_PROKARYOTIC_GENOMES.out.proteins
 
