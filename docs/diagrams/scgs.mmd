@@ -1,8 +1,8 @@
 %%metro style: nfcore
 %%metro animate: true
 %%metro compact_offsets: true
-%%metro section_x_gap: 90
-%%metro section_y_gap: 60
+%%metro section_x_gap: 20
+%%metro section_y_gap: 40
 %%metro legend: bl
 %%metro line: reference | With reference genome | #F58518
 %%metro line: assembly | Without reference genome | #54A24B
@@ -17,6 +17,8 @@
 %%metro marker: eggnog | square, solid
 %%metro marker: kofamscan | square, solid
 %%metro marker: gtdbtk | square, solid
+%%metro marker: split_checkm | square, solid
+%%metro marker: bin_gtdbtk | square, solid
 %%metro grid: read_preparation | 0,0
 %%metro grid: assembly_stage | 1,1
 %%metro grid: reference_analyses, minimeta_stage | 1,0
@@ -45,6 +47,7 @@ graph LR
         %%metro number: 2
         bowtie2_align([Bowtie2])
         qualimap([QualiMap])
+        indel([IndelRealign])
         monovar([MonoVar])
         doubletd([doubletD])
         preseq([Preseq])
@@ -53,7 +56,8 @@ graph LR
         bowtie2_align -->|reference| preseq
         bowtie2_align -->|reference| circlize
         bowtie2_align -->|reference| qualimap
-        bowtie2_align -->|reference| monovar
+        bowtie2_align -->|reference| indel
+        indel -->|reference| monovar
         bowtie2_align -->|reference| doubletd
     end
 
@@ -94,11 +98,13 @@ graph LR
         split([SplitByTaxa])
         split_checkm([CheckM])
         bin_gtdbtk([GTDBTk])
-        species([Heterogeneity])
+        species([speciesLvlHet])
+        strains([strainLvlHet])
 
         split -->|assembly| split_checkm
         split_checkm -->|assembly| bin_gtdbtk
         bin_gtdbtk -->|assembly| species
+        species -->|assembly| strains
     end
 
     clean_reads -->|reference| bowtie2_align
