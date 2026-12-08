@@ -224,8 +224,8 @@ MINIMETA publishes its results below `--outdir`. Key directories include:
 | `binning/das_tool/`                        | Consolidated bin set produced by DAS Tool.                                                              |
 | `CheckM2/`                                 | CheckM2 quality-assessment output, when configured.                                                     |
 | `bulk_species_dominance/`                  | Per-bulk-sample dominance and cross-sample species summaries, when configured.                          |
-| `pgap/`, `bakta/`, and `prokka/`           | Results from the annotators used for each bin.                                                           |
-| `kofam/` and `eggnog/`                    | Functional annotation results when enabled.                                                             |
+| `pgap/`, `bakta/`, and `prokka/`           | Results from the annotators used for each bin.                                                          |
+| `kofam/` and `eggnog/`                     | Functional annotation results when enabled.                                                             |
 | `MultiQC/`                                 | MultiQC report, parsed data, plots, and version information.                                            |
 | `pipeline_info/`                           | Collated software versions.                                                                             |
 
