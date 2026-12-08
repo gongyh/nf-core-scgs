@@ -35,6 +35,8 @@ def helpMessage() {
     --ass [true|false]            Assemble reads with SPAdes (default: true)
     --fcs_adaptor_mode <prok|euk> Override FCS-adaptor mode (inferred from --euk or --fungus)
     --fcs_adaptor_min_length <int> Minimum contig length after cleaning, in bp (default: 1000)
+    --mdmcleaner                  Remove contigs flagged by MDMcleaner from prokaryotic SAG assemblies
+    --mdmcleaner_db <path>        MDMcleaner reference database base directory
     --no_normalize                Skip read normalization before assembly
     --pasa                        Enable PASA scaffolding
     --refs_fna <path>             Scaffold FASTA files or a PanTA database directory
@@ -177,10 +179,10 @@ include { BOWTIE2_BUILD         } from '../modules/nf-core/bowtie2/build/main'
 include { BOWTIE2_ALIGN         } from '../modules/local/bowtie2_align'
 include { MINIMAP2_ALIGN        } from '../modules/nf-core/minimap2/align/main'
 include { QUALIMAP_BAMQC        } from '../modules/nf-core/qualimap/bamqc/main'
-include { GENOMAD_ENDTOEND      } from '../modules/nf-core/genomad/endtoend/main'
 include { MULTIQC               } from '../modules/nf-core/multiqc/main'
 
 // Import modules from local
+include { GENOMAD_ENDTOEND      } from '../modules/local/genomad_endtoend'
 include { SAVE_REFERENCE        } from '../modules/local/save_reference'
 include { TRIMGALORE            } from '../modules/local/trimgalore'
 include { KTUPDATETAXONOMY      } from '../modules/local/ktupdatetaxonomy'
@@ -202,6 +204,7 @@ include { BBNORM                } from '../modules/local/bbnorm'
 include { SPADES                } from '../modules/local/spades'
 include { PANTA; PASA           } from '../modules/local/pasa'
 include { FCS_FCSADAPTOR; FCS_FCSADAPTOR as FCS_FCSADAPTOR_PASA } from '../modules/local/fcs_fcsadaptor'
+include { MDMCLEANER            } from '../modules/local/mdmcleaner'
 include { COMPLETENESS          } from '../modules/local/pangenome/completeness'
 include { TREE                  } from '../modules/local/pangenome/tree'
 
@@ -291,6 +294,8 @@ params.refs_fna = null
 ass = BooleanParams.value(params, 'ass')
 params.fcs_adaptor_mode = null
 params.fcs_adaptor_min_length = 1000
+params.mdmcleaner = false
+params.mdmcleaner_db = null
 params.genus = null
 params.evalue = 1e-25
 params.blockSize = 2.0
@@ -335,6 +340,19 @@ single_end = BooleanParams.value(params, 'single_end')
 euk = false
 if (BooleanParams.value(params, 'fungus') || BooleanParams.value(params, 'euk')) {
     euk = true
+}
+
+split_enabled = BooleanParams.value(params, 'split')
+mdmcleaner_enabled = BooleanParams.value(params, 'mdmcleaner')
+if (mdmcleaner_enabled) {
+    if (!ass || euk || split_enabled || BooleanParams.value(params, 'split_euk')) {
+        exit 1, '--mdmcleaner requires prokaryotic SAG assembly mode; disable --euk, --fungus, --split, and --split_euk and enable --ass'
+    }
+    if (!params.mdmcleaner_db) exit 1, '--mdmcleaner requires --mdmcleaner_db'
+    mdmcleaner_db = file(params.mdmcleaner_db)
+    if (!mdmcleaner_db.resolve('gtdb').isDirectory()) {
+        exit 1, "--mdmcleaner_db must contain the MDMcleaner gtdb database directory: ${params.mdmcleaner_db}"
+    }
 }
 
 // Configurable genomad database
@@ -571,8 +589,10 @@ if (params.refs_fna) {
 summary = [:]
 
     if (ass) summary['Genome annotation'] = euk ? 'AUGUSTUS' : annotation_options.summary
+    if (mdmcleaner_enabled) summary['MDMcleaner database'] = mdmcleaner_db
     display_header(summary, custom_runName, single_end)
     ch_published = channel.empty()
+    ch_multiqc_files = channel.empty()
     ch_multiqc_remap = channel.empty()
     ch_multiqc_eggnog = channel.empty()
     ch_multiqc_kofam = channel.empty()
@@ -614,8 +634,9 @@ summary = [:]
         if (BooleanParams.value(params, 'bbmap')) {
             bbmap_align = BBMAP_ALIGN(read_files_trimming, host_ref)
             trimmed_reads = bbmap_align.map { result -> tuple(result.meta, result.clean_fastq) }
+            ch_multiqc_files = ch_multiqc_files.mix(bbmap_align.map { result -> result.mqc })
             if (BooleanParams.value(params, 'saveTrimmed')) {
-                ch_published = ch_published.mix(bbmap_align.map { result -> [destination: 'remove_hostReads', files: result] })
+                ch_published = ch_published.mix(bbmap_align.map { result -> [destination: 'remove_hostReads', files: [result.clean_fastq, result.log]] })
             }
         } else {
             trimmed_reads = read_files_trimming
@@ -636,8 +657,9 @@ summary = [:]
         if (BooleanParams.value(params, 'bbmap')) {
             bbmap_align = BBMAP_ALIGN(trimgalore_reads, host_ref)
             trimmed_reads = bbmap_align.map { result -> tuple(result.meta, result.clean_fastq) }
+            ch_multiqc_files = ch_multiqc_files.mix(bbmap_align.map { result -> result.mqc })
             if (BooleanParams.value(params, 'saveTrimmed')) {
-                ch_published = ch_published.mix(bbmap_align.map { result -> [destination: 'remove_hostReads', files: result] })
+                ch_published = ch_published.mix(bbmap_align.map { result -> [destination: 'remove_hostReads', files: [result.clean_fastq, result.log]] })
             }
         } else {
             trimmed_reads = trimgalore_reads
@@ -657,6 +679,7 @@ summary = [:]
             krona_db
         )
         umap = UMAP(kraken.map { result -> result.tda }.collect().filter { it -> it.size() >= 4 })
+        ch_multiqc_files = ch_multiqc_files.mix(umap.map { result -> result.mqc })
         ch_multiqc_kraken = kraken.map { result -> tuple(result.meta, result.report) }
         ch_published = ch_published.mix(kraken.map { result -> [destination: 'kraken2', files: result] })
         ch_published = ch_published.mix(umap.map { result -> [destination: 'umap', files: result] })
@@ -665,7 +688,8 @@ summary = [:]
     // SATURATION
     if (BooleanParams.value(params, 'saturation')) {
         saturation = SATURATION(trimmed_reads)
-        ch_published = ch_published.mix(saturation.map { result -> [destination: 'saturation', files: result] })
+        ch_multiqc_files = ch_multiqc_files.mix(saturation.map { result -> result.mqc })
+        ch_published = ch_published.mix(saturation.map { result -> [destination: 'saturation', files: [result.pdf, result.csv]] })
     }
 
     // ALIGN
@@ -692,6 +716,7 @@ summary = [:]
             graph_vcf
         )
         ch_published = ch_published.mix(vg.published)
+        ch_multiqc_files = ch_multiqc_files.mix(vg.mqc)
     }
 
     ch_multiqc_samtools = channel.empty()
@@ -739,9 +764,11 @@ summary = [:]
                 ch_indelrealign_bai.collect { entry -> entry[1] },
                 fasta
             )
+            ch_multiqc_files = ch_multiqc_files.mix(monovar.map { result -> result.mqc })
             ch_published = ch_published.mix(monovar.map { result -> [destination: 'monovar', files: result.vcf] })
             if ( BooleanParams.value(params, 'doubletd') ) {
                 doubletd = DOUBLETD(monovar.map { result -> result.vcf })
+                ch_multiqc_files = ch_multiqc_files.mix(doubletd.map { result -> result.mqc })
                 ch_published = ch_published.mix(doubletd.map { result -> [destination: 'doubletd', files: result] })
             }
         }
@@ -750,6 +777,7 @@ summary = [:]
                 quast_bam.collect { entry -> entry[1] },
                 quast_bai.collect { entry -> entry[1] }
             )
+            ch_multiqc_files = ch_multiqc_files.mix(aneufinder.map { result -> result.mqc })
             ch_published = ch_published.mix(aneufinder.map { result -> [destination: 'aneufinder', files: result] })
         }
         ch_circlize_input = ch_samtools_bed.combine(save_reference.map { result -> result.bed })
@@ -787,6 +815,7 @@ summary = [:]
         fcs_spades = FCS_FCSADAPTOR(contig, fcs_options.mode, fcs_options.min_length, 'spades')
         ctg1000_denovo = fcs_spades.map { result -> tuple(result.meta, result.cleaned_assembly) }
         ctg_denovo = fcs_spades.map { result -> tuple(result.meta, result.compact_assembly) }
+        ch_multiqc_files = ch_multiqc_files.mix(fcs_spades.map { result -> result.mqc })
         ch_published = ch_published.mix(fcs_spades.map { result ->
             [destination: "fcs_adaptor/${result.meta.id}/spades", files: result]
         })
@@ -798,7 +827,8 @@ summary = [:]
                 ch_published = ch_published.mix(panta.map { result -> [destination: 'pasa', files: result] })
             }
             pasa = PASA(spades.map { result -> tuple(result.meta, result.assembly) }, panta_db)
-            ch_published = ch_published.mix(pasa.map { result -> [destination: 'pasa', files: result] })
+            ch_multiqc_files = ch_multiqc_files.mix(pasa.map { result -> result.mqc })
+            ch_published = ch_published.mix(pasa.map { result -> [destination: 'pasa', files: [result.scaffolds, result.ctg1000, result.ctg]] })
             fcs_pasa = FCS_FCSADAPTOR_PASA(
                 pasa.map { result -> tuple(result.meta, result.scaffolds) },
                 fcs_options.mode,
@@ -807,12 +837,23 @@ summary = [:]
             )
             ctg1000 = fcs_pasa.map { result -> tuple(result.meta, result.cleaned_assembly) }
             ctg = fcs_pasa.map { result -> tuple(result.meta, result.compact_assembly) }
+            ch_multiqc_files = ch_multiqc_files.mix(fcs_pasa.map { result -> result.mqc })
             ch_published = ch_published.mix(fcs_pasa.map { result ->
                 [destination: "fcs_adaptor/${result.meta.id}/pasa", files: result]
             })
         } else {
             ctg1000 = ctg1000_denovo
             ctg = ctg_denovo
+        }
+
+        if (mdmcleaner_enabled) {
+            mdmcleaner = MDMCLEANER(ctg1000, mdmcleaner_db, params.refs_fna ? true : false)
+            ctg1000 = mdmcleaner.map { result -> tuple(result.meta, result.cleaned_assembly) }
+            ctg = mdmcleaner.map { result -> tuple(result.meta, result.compact_assembly) }
+            ch_multiqc_files = ch_multiqc_files.mix(mdmcleaner.map { result -> result.mqc })
+            ch_published = ch_published.mix(mdmcleaner.map { result ->
+                [destination: "mdmcleaner/${result.meta.id}", files: result]
+            })
         }
     }
 
@@ -823,6 +864,7 @@ summary = [:]
             genomad_db
         )
         ch_vendor_versions = ch_vendor_versions.mix(GENOMAD_ENDTOEND.out.versions)
+        ch_multiqc_files = ch_multiqc_files.mix(GENOMAD_ENDTOEND.out.mqc)
         ch_published = ch_published.mix(GENOMAD_ENDTOEND.out.aggregated_classification.map { result -> [destination: 'genomad', files: result] })
         ch_published = ch_published.mix(GENOMAD_ENDTOEND.out.taxonomy.map { result -> [destination: 'genomad', files: result] })
         ch_published = ch_published.mix(GENOMAD_ENDTOEND.out.provirus.map { result -> [destination: 'genomad', files: result] })
@@ -947,7 +989,8 @@ summary = [:]
                 acdc_contigs = blobtools.map { result -> tuple(result.meta, result.contigs) }
                 acdc_tax = blobtools.map { result -> tuple(result.meta, result.tax) }
                 tax_split = blobtools.map { result -> tuple(result.meta, result.tax_split) }
-                ch_published = ch_published.mix(blobtools.map { result -> [destination: 'blob', files: result] })
+                ch_multiqc_files = ch_multiqc_files.mix(blobtools.map { result -> result.mqc })
+                ch_published = ch_published.mix(blobtools.map { result -> [destination: 'blob', files: [result.tax, result.contigs, result.tax_split]] })
             } else {
                 bowtie2_remap = BOWTIE2_REMAP(ctg1000)
                 remap_input = trimmed_reads.join(bowtie2_remap.map { result -> tuple(result.meta, result.index) })
@@ -961,7 +1004,8 @@ summary = [:]
                 acdc_contigs = reblobtools.map { result -> tuple(result.meta, result.contigs) }
                 acdc_tax = reblobtools.map { result -> tuple(result.meta, result.tax) }
                 tax_split = reblobtools.map { result -> tuple(result.meta, result.tax_split) }
-                ch_published = ch_published.mix(reblobtools.map { result -> [destination: 'reblob', files: result] })
+                ch_multiqc_files = ch_multiqc_files.mix(reblobtools.map { result -> result.mqc })
+                ch_published = ch_published.mix(reblobtools.map { result -> [destination: 'reblob', files: [result.tax, result.contigs, result.tax_split]] })
             }
 
             if (BooleanParams.value(params, 'acdc') && params.kraken1_db) {
@@ -970,12 +1014,14 @@ summary = [:]
                     acdc_tax,
                     kraken1_db
                 )
-                ch_published = ch_published.mix(acdc.map { result -> [destination: 'acdc', files: result] })
+                ch_multiqc_files = ch_multiqc_files.mix(acdc.map { result -> result.mqc })
+                ch_published = ch_published.mix(acdc.map { result -> [destination: 'acdc', files: [result.out_put]] })
             }
         }
     }
     tsne = TSNE(ctg)
-    ch_published = ch_published.mix(tsne.map { result -> [destination: 'tsne', files: result] })
+    ch_multiqc_files = ch_multiqc_files.mix(tsne.map { result -> result.mqc })
+    ch_published = ch_published.mix(tsne.map { result -> [destination: 'tsne', files: [result.tsv]] })
 
     // PANGENOME ANALYSIS
     if (BooleanParams.value(params, 'pangenome')) {
@@ -985,7 +1031,8 @@ summary = [:]
             }
             if (BooleanParams.value(params, 'completeness')) {
                 completeness = COMPLETENESS(ch_pangenome_input)
-                ch_published = ch_published.mix(completeness.map { result -> [destination: 'mgpg', files: result] })
+                ch_multiqc_files = ch_multiqc_files.mix(completeness.map { result -> result.mqc })
+                ch_published = ch_published.mix(completeness.map { result -> [destination: 'mgpg', files: [result.txt]] })
             }
             if (BooleanParams.value(params, 'tree')) {
                 tree = TREE(ch_pangenome_input)
@@ -994,7 +1041,6 @@ summary = [:]
         }
     }
 
-    split_enabled = BooleanParams.value(params, 'split')
     kofam_enabled = BooleanParams.value(params, 'kofam') && params.kofam_profile && params.kofam_kolist
     prokka_for_split = channel.empty()
     kofam_for_split = channel.empty()
@@ -1025,7 +1071,8 @@ summary = [:]
                 tuple(meta, contigs, BooleanParams.value(params, 'acquired'), BooleanParams.value(params, 'point'), params.pointfinder_species ?: '')
             }
             staramr = STARAMR(ch_staramr_input)
-            ch_published = ch_published.mix(staramr.map { result -> [destination: 'ARG', files: result] })
+            ch_multiqc_files = ch_multiqc_files.mix(staramr.map { result -> result.mqc })
+            ch_published = ch_published.mix(staramr.map { result -> [destination: 'ARG', files: [result.out_put]] })
         }
     }
 
@@ -1045,6 +1092,8 @@ summary = [:]
             )
             split_fa = split_checkm_eukcc.map { result -> result.fa }
             bin_csv = split_checkm_eukcc.map { result -> result.csv }
+            ch_multiqc_files = ch_multiqc_files.mix(split_checkm_eukcc.map { result -> result.mqc })
+            ch_multiqc_files = ch_multiqc_files.mix(split_checkm_eukcc.map { result -> result.eukcc_mqc })
             ch_published = ch_published.mix(split_checkm_eukcc.map { result -> [destination: '.', files: result] })
         } else if (!BooleanParams.value(params, 'split_euk')) {
             split_checkm = SPLIT_CHECKM(
@@ -1057,6 +1106,7 @@ summary = [:]
             )
             split_fa = split_checkm.map { result -> result.fa }
             bin_csv = split_checkm.map { result -> result.csv }
+            ch_multiqc_files = ch_multiqc_files.mix(split_checkm.map { result -> result.mqc })
             ch_published = ch_published.mix(split_checkm.map { result -> [destination: '.', files: result] })
         }
 
@@ -1068,6 +1118,7 @@ summary = [:]
                 ctg1000.collect { entry -> entry[1] },
                 bin_csv
             )
+            ch_multiqc_files = ch_multiqc_files.mix(graphbin.map { result -> result.mqc })
             ch_published = ch_published.mix(graphbin.map { result -> [destination: 'graphbin', files: result] })
         }
 
@@ -1091,6 +1142,7 @@ summary = [:]
                 bulk_species_options.top_n,
                 bulk_species_options.min_pct
             )
+            ch_multiqc_files = ch_multiqc_files.mix(bulk_dominance.map { result -> result.mqc })
             ch_published = ch_published.mix(bulk_dominance.map { result -> [destination: 'bulk_dominance', files: result] })
         }
     }
@@ -1099,17 +1151,21 @@ summary = [:]
     ch_multiqc_prokka = channel.empty()
     if (euk) {
         augustus = AUGUSTUS(ctg)
-        ch_published = ch_published.mix(augustus.map { result -> [destination: 'augustus', files: result] })
+        ch_multiqc_files = ch_multiqc_files.mix(augustus.map { result -> result.mqc })
+        ch_published = ch_published.mix(augustus.map { result -> [destination: 'augustus', files: [result.faa, result.out_put]] })
         faa = augustus.map { result -> tuple(result.meta, result.faa) }
         eukcc = EUKCC(ctg, eukcc_db)
-        ch_published = ch_published.mix(eukcc.map { result -> [destination: 'eukcc', files: result] })
+        ch_multiqc_files = ch_multiqc_files.mix(eukcc.map { result -> result.mqc })
+        ch_published = ch_published.mix(eukcc.map { result -> [destination: 'eukcc', files: [result.out_put]] })
     } else if (ass) {
         ANNOTATE_PROKARYOTIC_GENOMES(final_genomes, ch_annotation_taxa.toList(), annotation_options)
         ch_published = ch_published.mix(ANNOTATE_PROKARYOTIC_GENOMES.out.published)
         faa = ANNOTATE_PROKARYOTIC_GENOMES.out.proteins
         ch_multiqc_prokka = ANNOTATE_PROKARYOTIC_GENOMES.out.prokka_multiqc
+        ch_multiqc_files = ch_multiqc_files.mix(ANNOTATE_PROKARYOTIC_GENOMES.out.annotation_mqc)
         phispy = PHISPY(ANNOTATE_PROKARYOTIC_GENOMES.out.genbank)
-        ch_published = ch_published.mix(phispy.map { result -> [destination: 'prophages', files: result] })
+        ch_multiqc_files = ch_multiqc_files.mix(phispy.map { result -> result.mqc })
+        ch_published = ch_published.mix(phispy.map { result -> [destination: 'prophages', files: [result.out_operon]] })
     }
 
     if (BooleanParams.value(params, 'eggnog') && params.eggnog_db) {
@@ -1148,7 +1204,6 @@ summary = [:]
     workflow_summary = create_workflow_summary(summary)
     ch_workflow_summary = channel.value(workflow_summary)
 
-    ch_multiqc_files = channel.empty()
     ch_multiqc_files = ch_multiqc_files.mix(ch_workflow_summary.collectFile(name: 'workflow_summary_mqc.yaml'))
     ch_multiqc_files = ch_multiqc_files.mix(ch_multiqc_fastqc.collect { entry -> entry[1] }.ifEmpty([]))
     ch_multiqc_files = ch_multiqc_files.mix(ch_multiqc_trim_log.collect { entry -> entry[1] }.ifEmpty([]))

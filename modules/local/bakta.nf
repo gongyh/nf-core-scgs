@@ -18,7 +18,7 @@ process BAKTA {
     output:
     record(meta: meta, bakta_dir: file("${task.ext.prefix ?: meta.id}", type: "dir"),
         faa: file("${task.ext.prefix ?: meta.id}/${task.ext.prefix ?: meta.id}.faa"),
-        gbk: file("${task.ext.prefix ?: meta.id}/${task.ext.prefix ?: meta.id}.gbff"))
+        gbk: file("${task.ext.prefix ?: meta.id}/${task.ext.prefix ?: meta.id}.gbff"), mqc: file('scgs_annotation_mqc.tsv', optional: true))
     topic:
     file("versions.yml") >> 'versions'
 
@@ -37,6 +37,8 @@ process BAKTA {
         $proteins_opt \\
         $prodigal_tf_opt \\
         --db $db
+
+    ${MultiqcTable.genbank("${prefix}/${prefix}.gbff", meta.id.toString(), "bakta")}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

@@ -12,7 +12,7 @@ process DAS_TOOL {
 
 
     output:
-    record(bins: file('das_tool_bins'))
+    record(bins: file('das_tool_bins'), mqc: file('scgs_das_tool_mqc.tsv'))
     topic:
     file('versions.yml') >> 'versions'
 
@@ -35,6 +35,14 @@ process DAS_TOOL {
     elif [ -d das_tool_result_bins ]; then
         cp das_tool_result_bins/*.fa das_tool_bins/ 2>/dev/null || true
     fi
+
+    ${MultiqcTable.header('scgs_das_tool', 'DAS Tool Consensus Bins', 'Bin\tContigs\tAssembly size (bp)')}
+    for bin in das_tool_bins/*.fa; do
+        [ -f "\$bin" ] || continue
+        name=\$(basename "\$bin" .fa)
+        awk -v sample="\$name" '/^>/ { contigs++; next } { bases += length(\$0) }
+        END { printf "%s\\t%d\\t%.0f\\n", sample, contigs, bases }' "\$bin" >> scgs_das_tool_mqc.tsv
+    done
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

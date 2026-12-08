@@ -34,6 +34,7 @@ process POST_BINNING_REASSEMBLY {
 
     output:
     reassembled_bins = file("reassembled_bins", type: 'dir')
+    mqc = file('scgs_reassembly_mqc.tsv')
 
     script:
     """
@@ -82,6 +83,14 @@ process POST_BINNING_REASSEMBLY {
             echo "Warning: No reads extracted for target \$name, skipping assembly."
         fi
         rm -rf ./target.fa ./\${name}_db ./\${name}_mapped_1.fq ./\${name}_mapped_2.fq ./\${name}_mapped_single.fq
+    done
+
+    ${MultiqcTable.header('scgs_reassembly', 'Post-binning Reassembly', 'Target\tContigs\tAssembly size (bp)')}
+    for fasta in reassembled_bins/*/contigs.fasta; do
+        [ -f "\$fasta" ] || continue
+        target=\$(basename "\$(dirname "\$fasta")" _out)
+        awk -v sample="\$target" '/^>/ { contigs++; next } { bases += length(\$0) }
+        END { printf "%s\\t%d\\t%.0f\\n", sample, contigs, bases }' "\$fasta" >> scgs_reassembly_mqc.tsv
     done
     """
 }

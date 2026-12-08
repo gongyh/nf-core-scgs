@@ -65,6 +65,7 @@ workflow PREPARE_FEATURES_MULTI {
 
     emit:
     feature_matrix: Channel<Path> = summarize_feature_matrix.map { result -> result.matrix }
+    feature_mqc: Channel<Path> = summarize_feature_matrix.map { result -> result.mqc }
     coverage_matrix: Value<Path> = merge_coverage.map { result -> result.matrix }
     coverage_mqc: Channel<Path> = ch_coverage_mqc
     published: Channel<Map> = ch_published

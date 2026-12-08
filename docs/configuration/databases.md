@@ -35,7 +35,7 @@ nextflow run gongyh/nf-core-scgs \
 are:
 
 ```text
-checkm2, kofam, eggnog, kraken2, kraken1, krona, gtdb, blob, metabuli, genomad, nt, bakta, pgap, dnaberts, eukcc, all
+checkm2, kofam, eggnog, kraken2, kraken1, krona, gtdb, blob, metabuli, genomad, nt, bakta, pgap, dnaberts, eukcc, mdmcleaner, all
 ```
 
 Do not use this workflow for every analysis by default. Prepare only the
@@ -64,12 +64,24 @@ directory.
 | `pgap`            | `pgap_db/`                                  | `--pgap_dir /path/to/pgap_db`                                       | SCGS and MINIMETA |
 | `dnaberts`        | `dnaberts_db/`                              | `--DNABERTS_dir /path/to/dnaberts_db`                               | MINIMETA          |
 | `eukcc`           | `eukcc_db/`                                 | `--eukcc_db /path/to/eukcc_db`                                      | SCGS              |
+| `mdmcleaner`      | `mdmcleaner_db/gtdb/`                      | `--mdmcleaner --mdmcleaner_db /path/to/mdmcleaner_db`                | SCGS (prokaryotic SAG) |
 
 `checkm2` enables CheckM2 quality assessment. In MINIMETA,
 `--run_cooccurrence_checkm` additionally runs CheckM2 on co-occurrence bins.
 
 `gtdb` enables GTDB-Tk classification when `--gtdbtk` is true (the default).
 In MINIMETA, classification runs on the final DAS Tool consensus bins.
+
+To prepare the MDMcleaner publication database, run:
+
+```bash
+nextflow run gongyh/nf-core-scgs --prepare_databases --db_type mdmcleaner -profile docker
+```
+
+The workflow verifies the archive checksum and publishes `./databases/mdmcleaner_db/`
+by default. Pass that directory as `--mdmcleaner_db` when enabling MDMcleaner
+in SCGS. The task work directory needs space for both the archive and its
+extracted files. [MDMcleaner publication database](https://doi.org/10.5281/zenodo.5698995)
 
 `pgap` downloads the annotation and TaxCheck data for the pinned NCBI PGAP image.
 To prepare just these files, run
@@ -104,6 +116,7 @@ params {
     pgap_dir      = '/shared/scgs-databases/pgap_db'
     DNABERTS_dir  = '/shared/scgs-databases/dnaberts_db'
     eukcc_db      = '/shared/scgs-databases/eukcc_db'
+    mdmcleaner_db = '/shared/scgs-databases/mdmcleaner_db'
     kofam_profile = '/shared/scgs-databases/kofam_db/profiles'
     kofam_kolist  = '/shared/scgs-databases/kofam_db/ko_list'
     eggnog_db     = '/shared/scgs-databases/eggnog_db'

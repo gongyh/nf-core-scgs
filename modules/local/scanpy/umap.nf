@@ -10,7 +10,8 @@ process UMAP {
     tda: Bag<Path>
 
     output:
-    record(h5ad: file('umap.h5ad'), pkl: file('umap.pkl'), pdf: file('umap.pdf'), html: file('umap.html'))
+    record(h5ad: file('umap.h5ad'), pkl: file('umap.pkl'), pdf: file('umap.pdf'), html: file('umap.html'),
+        coordinates: file('umap_coordinates.tsv'), mqc: file('scgs_umap_mqc.tsv', optional: true))
     topic:
     file('versions.yml') >> 'versions'
 
@@ -23,6 +24,7 @@ process UMAP {
     touch "umap.pkl"
     touch "umap.pdf"
     touch "umap.html"
+    touch "umap_coordinates.tsv"
     touch "versions.yml"
     """
 }

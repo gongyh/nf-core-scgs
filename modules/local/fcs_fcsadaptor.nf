@@ -24,7 +24,8 @@ process FCS_FCSADAPTOR {
         adaptor_report: file('fcs_adaptor_report.txt'),
         log: file('fcs_adaptor.log'),
         pipeline_args: file('pipeline_args.yaml'),
-        skipped_trims: file('skipped_trims.jsonl')
+        skipped_trims: file('skipped_trims.jsonl'),
+        mqc: file('scgs_fcs_adaptor_mqc.tsv')
     )
 
     topic:
@@ -37,6 +38,7 @@ process FCS_FCSADAPTOR {
     def assembly_name = layout == 'minimeta' ? 'cleaned.fasta' : "${meta.id}.${layout == 'pasa' ? 'pasa1000' : 'ctg1000'}.fasta"
     def compact_name = "${meta.id}.${layout == 'pasa' ? 'pasa' : 'ctgs'}.fasta"
     def scgs_args = layout == 'minimeta' ? '' : '--spades-headers'
+    def sample = layout == 'minimeta' ? meta.id.toString() : "${meta.id} (${layout == 'spades' ? 'SPAdes' : 'PASA'})"
     def compact_command = layout == 'minimeta' ? '' : """
     sed -E 's/^(>[^[:space:]]+)_length_.*/\\1/' '${assembly_name}' > '${compact_name}'
     """
@@ -51,7 +53,8 @@ process FCS_FCSADAPTOR {
     done
 
     gzip -cdf '${assembly}' |
-        clean_fcs_adaptor.py fcs_adaptor_report.txt ${min_length} ${scgs_args} > '${assembly_name}'
+        clean_fcs_adaptor.py fcs_adaptor_report.txt ${min_length} ${scgs_args} \\
+            --multiqc-sample ${MultiqcTable.quote(sample)} > '${assembly_name}'
     ${compact_command}
 
     cat <<-END_VERSIONS > versions.yml

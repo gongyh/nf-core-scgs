@@ -16,7 +16,7 @@ def helpMessage() {
     --db_type <list>              Comma-separated databases to prepare (default: all)
     Available: checkm2, kofam, eggnog, kraken2,
                                     kraken1, krona, gtdb, blob, metabuli, genomad, nt,
-                                    bakta, pgap, dnaberts, eukcc, all
+                                    bakta, pgap, dnaberts, eukcc, mdmcleaner, all
 
     Output and execution:
     --outdir <path>               Output directory for prepared databases (default: ./databases)
@@ -44,6 +44,7 @@ include { KRAKEN1_DBDOWNLOAD        } from '../modules/local/kraken1_download'
 include { KTUPDATETAXONOMY as KRONA_DBDOWNLOAD } from '../modules/local/ktupdatetaxonomy'
 include { DNABERTS_DBDOWNLOAD       } from '../modules/local/dnaberts_download'
 include { EUKCC_DBDOWNLOAD          } from '../modules/local/eukcc_download'
+include { MDMCLEANER_DBDOWNLOAD     } from '../modules/local/mdmcleaner_download'
 include { GET_SOFTWARE_VERSIONS     } from '../modules/local/get_software_versions/main'
 
 /*
@@ -160,6 +161,12 @@ workflow PREPARE_DATABASES {
         eukcc_download = EUKCC_DBDOWNLOAD()
         ch_published = ch_published.mix(eukcc_download.map { result -> [destination: '.', files: result.db] })
         log.info "Prepared EukCC database: ${params.outdir}/eukcc_db"
+    }
+
+    if (db_types.contains("all") || db_types.contains("mdmcleaner")) {
+        mdmcleaner_download = MDMCLEANER_DBDOWNLOAD()
+        ch_published = ch_published.mix(mdmcleaner_download.map { result -> [destination: '.', files: result.db] })
+        log.info "Preparing MDMcleaner database in ${params.outdir}/mdmcleaner_db"
     }
 
     // GET_SOFTWARE_VERSIONS

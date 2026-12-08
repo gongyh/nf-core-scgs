@@ -13,7 +13,7 @@ process VG_CALL {
     tuple(meta: Map, gam: Path, vg: Path)
 
     output:
-    record(call: file('*.calls.vcf'))
+    record(call: file('*.calls.vcf'), mqc: file('scgs_vg_mqc.tsv'))
     topic:
     file('versions.yml') >> 'versions'
 
@@ -24,6 +24,10 @@ process VG_CALL {
     vg index -t ${task.cpus} ${prefix}.aug.vg -x ${prefix}.aug.xg
     vg pack -t ${task.cpus} -x ${prefix}.aug.xg -g ${prefix}.aug.gam -Q 5 -s 5 -o ${prefix}.aln_aug.pack
     vg call -t ${task.cpus} ${prefix}.aug.xg -k ${prefix}.aln_aug.pack > ${prefix}.calls.vcf
+
+    ${MultiqcTable.header('scgs_vg', 'VG Variant Calls', 'Sample\tVCF records')}
+    awk -v sample=${MultiqcTable.rowLabel(meta.id.toString())} 'NF && !/^#/ { records++ }
+        END { printf "%s\\t%d\\n", sample, records }' "${prefix}.calls.vcf" >> scgs_vg_mqc.tsv
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

@@ -48,8 +48,21 @@ results directly to `fcs_adaptor/`.
 [MultiQC](http://multiqc.info) is a visualisation tool that generates a single HTML report summarising all samples in your project. Most of the pipeline QC results are visualised in the report and further statistics are available in within the report data directory.
 
 The pipeline has special steps which allow the software versions used to be reported in the MultiQC output for future traceability.
+Analysis modules produce the MultiQC inputs alongside their analysis results.
 
-**Output directory: `results/multiqc`**
+When the corresponding analyses run, the report includes FCS-adaptor screening,
+bulk species dominance, and genome annotation counts. SCGS also reports
+MDMcleaner removals and review categories, EukCC estimates, split bin quality,
+GraphBin assignments, and summaries of optional analyses. MINIMETA includes
+DAS Tool consensus bin sizes, post-binning reassembly statistics, and the
+dimensions of its contig feature matrix.
+
+In the FCS-adaptor table, flagged bases are the union of reported adaptor
+intervals. Retained fragments and bases reflect the minimum contig length.
+In the MDMcleaner table, the removed fraction uses the assembly after
+FCS-adaptor screening as its denominator.
+
+**Output directory `results/MultiQC`**
 
 - `Project_multiqc_report.html`
   - MultiQC report - a standalone HTML file that can be viewed in your web browser

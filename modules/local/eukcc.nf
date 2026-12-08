@@ -14,7 +14,7 @@ process EUKCC {
     db: Path
 
     output:
-    record(meta: meta, out_put: file("*", type: "dir"))
+    record(meta: meta, out_put: file("*", type: "dir"), mqc: file('scgs_eukcc_mqc.tsv'))
     topic:
     file("versions.yml") >> 'versions'
 
@@ -23,6 +23,13 @@ process EUKCC {
     """
     cat $contig | sed 's/_length.*\$//g' > ${prefix}_clean.fasta
     eukcc single --out $prefix --db $db --threads ${task.cpus} ${prefix}_clean.fasta || echo "Ignore minor errors of eukcc!"
+
+    ${MultiqcTable.header('scgs_eukcc', 'EukCC Genome Quality', 'Sample\tCompleteness (%)\tContamination (%)')}
+    if [ -f "${prefix}/eukcc.tsv" ]; then
+        awk -F '\\t' -v sample=${MultiqcTable.rowLabel(meta.id.toString())} 'NR > 1 && \$2 != "" && \$3 != "" {
+            print sample "\\t" \$2 "\\t" \$3
+        }' "${prefix}/eukcc.tsv" >> scgs_eukcc_mqc.tsv
+    fi
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

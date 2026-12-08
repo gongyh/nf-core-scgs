@@ -11,7 +11,7 @@ process TSNE {
     tuple(meta: Map, contigs: Path)
 
     output:
-    record(meta: meta, tsv: file("${prefix}_tsne.tsv"))
+    record(meta: meta, tsv: file("${prefix}_tsne.tsv"), mqc: file('scgs_tsne_mqc.tsv', optional: true))
     topic:
     file('versions.yml') >> 'versions'
 
@@ -22,6 +22,18 @@ process TSNE {
     if [ -s ${prefix}.ctg1k.fasta ]; then
         kpal count -k 4 -r ${prefix}.ctg1k.fasta ${prefix}.4mer
         kmer_tsne.py ${prefix}.4mer ${prefix}_tsne.tsv ${task.cpus}
+        cat > scgs_tsne_mqc.tsv <<'EOF'
+    # id: scgs_tsne
+    # section_name: Contig Composition t-SNE
+    # plot_type: scatter
+    # pconfig:
+    #   id: scgs_tsne_scatter
+    #   xlab: Dimension 1
+    #   ylab: Dimension 2
+    EOF
+        awk -F '\\t' -v sample=${MultiqcTable.quote(meta.id.toString())} 'NR > 1 && NF >= 3 {
+            printf "%s | %s\\t%s\\t%s\\n", sample, \$1, \$2, \$3
+        }' "${prefix}_tsne.tsv" >> scgs_tsne_mqc.tsv
     else
         touch ${prefix}_tsne.tsv
     fi

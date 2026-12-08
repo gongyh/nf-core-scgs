@@ -398,7 +398,7 @@
                 "db_type": {
                     "type": "string",
                     "default": "all",
-                    "description": "Comma-separated databases to prepare: checkm2, kofam, eggnog, kraken2, kraken1, krona, gtdb, blob, metabuli, genomad, nt, bakta, pgap, dnaberts, eukcc, or all."
+                    "description": "Comma-separated databases to prepare: checkm2, kofam, eggnog, kraken2, kraken1, krona, gtdb, blob, metabuli, genomad, nt, bakta, pgap, dnaberts, eukcc, mdmcleaner, or all."
                 },
                 "genus": {
                     "type": "string",
@@ -527,6 +527,15 @@
                     "minimum": 1,
                     "default": 1000,
                     "description": "Minimum contig or fragment length in bp after FCS-adaptor cleaning."
+                },
+                "mdmcleaner": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Remove MDMcleaner delete contigs from prokaryotic SAG assemblies. Requires --mdmcleaner_db."
+                },
+                "mdmcleaner_db": {
+                    "type": "string",
+                    "description": "Path to the base directory of a prepared MDMcleaner database."
                 },
                 "min_length": {
                     "type": "integer",

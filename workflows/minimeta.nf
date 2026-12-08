@@ -382,6 +382,7 @@ summary = [:]
     def fcs_options = FcsAdaptorParams.resolve(params, 'prok')
     fcs_adaptor = FCS_FCSADAPTOR(ch_raw_contig, fcs_options.mode, fcs_options.min_length, 'minimeta')
     ch_contig = fcs_adaptor.map { result -> tuple(result.meta, result.cleaned_assembly) }
+    ch_multiqc_files = ch_multiqc_files.mix(fcs_adaptor.map { result -> result.mqc })
     ch_published = ch_published.mix(fcs_adaptor.map { result -> [destination: 'fcs_adaptor', files: result] })
 
     //BOWTIE2_REMAP
@@ -411,6 +412,7 @@ summary = [:]
     PREPARE_FEATURES_MULTI( ch_fasta, ch_fai, ch_remap_bam )
     ch_multi_coverage = PREPARE_FEATURES_MULTI.out.coverage_matrix
     ch_published = ch_published.mix(PREPARE_FEATURES_MULTI.out.published)
+    ch_multiqc_files = ch_multiqc_files.mix(PREPARE_FEATURES_MULTI.out.feature_mqc)
 
     // binning
     ch_assembly = ch_contig.map { meta, contig -> contig }
@@ -499,6 +501,7 @@ summary = [:]
     ch_s2b_list = ch_all_s2b.flatten().toList()
     das_tool = DAS_TOOL(ch_assembly, ch_s2b_list)
     ch_bins_dir = das_tool.map { result -> result.bins }
+    ch_multiqc_files = ch_multiqc_files.mix(das_tool.map { result -> result.mqc })
     ch_published = ch_published.mix(das_tool.map { result -> [destination: 'binning/das_tool', files: result] })
 
     ch_bin_files = ch_bins_dir.flatMap { bin_dir ->
@@ -521,6 +524,7 @@ summary = [:]
                 bulk_species_options.top_n,
                 bulk_species_options.min_pct
             )
+            ch_multiqc_files = ch_multiqc_files.mix(bulk_dominance.map { result -> result.mqc })
             ch_published = ch_published.mix(bulk_dominance.map { result -> [destination: 'bulk_species_dominance', files: result] })
         }
     }
@@ -530,13 +534,18 @@ summary = [:]
         ch_multiqc_checkm2 = checkm2.map { result -> result.mqc_tsv }
         ch_multiqc_files = ch_multiqc_files.mix(ch_multiqc_checkm2)
         ch_published = ch_published.mix(checkm2.map { result -> [destination: 'CheckM2', files: result] })
-        ch_checkm2_report = checkm2_cooccurrence.map { it.txt }
-        ch_metabuli_tax_clean = ch_metabuli_taxonomy.map { meta, tax -> tax }
-        ch_extracted_bins = extract_bins.map { it.bins }
-        ch_all_reads = channel.fromPath(params.reads.toString().replace('{1,2}', '*')).collect()
-        PREPARE_REASSEMBLY_TARGETS(ch_checkm2_report, ch_metabuli_tax_clean, ch_extracted_bins)
-        POST_BINNING_REASSEMBLY(PREPARE_REASSEMBLY_TARGETS.out.targets_dir, ch_all_reads)
-        ch_published = ch_published.mix(POST_BINNING_REASSEMBLY.out.reassembled_bins.map { dir -> [destination: 'reassembly_results', files: dir] })
+        if (BooleanParams.value(params, 'run_cooccurrence_checkm') && params.metabuli_db) {
+            ch_checkm2_report = checkm2_cooccurrence.map { result -> result.txt }
+            ch_metabuli_tax_clean = ch_metabuli_taxonomy.map { _meta, tax -> tax }
+            ch_extracted_bins = extract_bins.map { result -> result.bins }
+            ch_all_reads = channel.fromPath(params.reads.toString().replace('{1,2}', '*')).collect()
+            PREPARE_REASSEMBLY_TARGETS(ch_checkm2_report, ch_metabuli_tax_clean, ch_extracted_bins)
+            POST_BINNING_REASSEMBLY(PREPARE_REASSEMBLY_TARGETS.out.targets_dir, ch_all_reads)
+            ch_multiqc_files = ch_multiqc_files.mix(POST_BINNING_REASSEMBLY.out.mqc)
+            ch_published = ch_published.mix(POST_BINNING_REASSEMBLY.out.reassembled_bins.map { dir ->
+                [destination: 'reassembly_results', files: dir]
+            })
+        }
     } else {
         ch_multiqc_checkm2 = channel.empty()
     }
@@ -547,6 +556,8 @@ summary = [:]
 
     ANNOTATE_PROKARYOTIC_GENOMES(ch_bins_for_annotation, ch_annotation_taxa.toList(), annotation_options)
     ch_published = ch_published.mix(ANNOTATE_PROKARYOTIC_GENOMES.out.published)
+    ch_multiqc_files = ch_multiqc_files.mix(ANNOTATE_PROKARYOTIC_GENOMES.out.prokka_multiqc)
+    ch_multiqc_files = ch_multiqc_files.mix(ANNOTATE_PROKARYOTIC_GENOMES.out.annotation_mqc)
     ch_annotation_proteins = ANNOTATE_PROKARYOTIC_GENOMES.out.proteins
 
     // KOFAMSCAN

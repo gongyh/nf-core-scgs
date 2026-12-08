@@ -13,7 +13,7 @@ process ANEUFINDER {
     bais: Bag<Path>
 
     output:
-    record(cnv: file('CNV_output', type: 'dir'))
+    record(cnv: file('CNV_output', type: 'dir'), mqc: file('scgs_aneufinder_mqc.tsv'))
     topic:
     file('versions.yml') >> 'versions'
 
@@ -22,6 +22,11 @@ process ANEUFINDER {
     mkdir bams
     cd bams && ln -s ../*.bam ../*.bai . && cd ..
     aneuf.R ./bams CNV_output ${task.cpus}
+
+    ${MultiqcTable.header('scgs_aneufinder', 'AneuFinder Copy-number Analysis', 'Sample\tModel files')}
+    if [ -d CNV_output/MODELS/method-edivisive ]; then
+        printf 'All samples\\t%s\\n' "\$(find CNV_output/MODELS/method-edivisive -maxdepth 1 -type f | wc -l)" >> scgs_aneufinder_mqc.tsv
+    fi
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

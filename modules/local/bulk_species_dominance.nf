@@ -20,7 +20,7 @@ process BULK_SPECIES_DOMINANCE {
     stageAs gtdb_results, 'gtdb_results'
 
     output:
-    record(by_bulk: file('species_by_bulk.tsv'), summary: file('species_summary.tsv'))
+    record(by_bulk: file('species_by_bulk.tsv'), summary: file('species_summary.tsv'), mqc: file('scgs_bulk_dominance_mqc.tsv'))
 
     topic:
     file('versions.yml') >> 'versions'
@@ -32,6 +32,12 @@ process BULK_SPECIES_DOMINANCE {
         --gtdb-results ${gtdb_results} \\
         --top-n ${top_n} \\
         --min-abundance-pct ${min_abundance_pct}
+
+    {
+        printf '%s\\n' '# id: scgs_bulk_dominance' '# section_name: Bulk Species Dominance' '# plot_type: table' \\
+            '# pconfig:' '#   id: scgs_bulk_dominance_table' '#   col1_header: Species'
+        cat species_summary.tsv
+    } > scgs_bulk_dominance_mqc.tsv
 
     printf '${task.process}:\\n  python: %s\\n' "\$(python3 --version | cut -d ' ' -f2)" > versions.yml
     """

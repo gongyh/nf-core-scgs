@@ -80,6 +80,37 @@ Set `--fcs_adaptor_mode prok` or `--fcs_adaptor_mode euk` to override it.
 When GraphBin is enabled, it refines bins for the retained contigs that
 still match an original SPAdes graph path.
 
+#### Prokaryotic SAG decontamination
+
+Enable MDMcleaner for SCGS assembly runs without `--split`, `--split_euk`,
+`--euk`, or `--fungus`. Prepare the reference database using
+`--prepare_databases --db_type mdmcleaner` and pass the resulting
+`mdmcleaner_db/` directory. [Database configuration](configuration/databases.md)
+
+```bash
+nextflow run . -profile base,docker --reads '*_R{1,2}.fastq.gz' \
+    --mdmcleaner --mdmcleaner_db /path/to/mdmcleaner_db
+```
+
+MDMcleaner screens each SAG after FCS-adaptor. SCGS removes contigs flagged
+as `delete`, retains contigs flagged for evaluation, and uses the resulting
+assembly for downstream QC and annotation. The FASTA files and per-contig
+reports are published under `mdmcleaner/<sample_id>/`.
+
+#### Eukaryotic SAG decontamination
+
+In `--euk` and `--fungus` mode, FCS-adaptor screens for synthetic sequence.
+For biological contaminants, run FCS-GX on the assembly with a reliable target
+NCBI TaxID and review its report before applying the proposed changes. For
+SAGs with uncertain target taxonomy, review SCGS BlobTools results
+(`--nt_db` and `--blob_db`, with optional UniProt evidence) together with GC
+content, read coverage, and marker genes. Review organellar sequences and
+ambiguous contigs before filtering. Use EukCC with `--eukcc_db` to assess
+assembly quality before and after filtering.
+[FCS-GX documentation](https://github.com/ncbi/fcs/wiki/FCS-GX-quickstart)
+[BlobToolKit paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC7144090/)
+[EukCC paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC7488429/)
+
 Boolean options accept `true` or `false` explicitly (for example,
 `--notrim false` or `--run_cooccurrence_checkm false`). A bare flag enables
 it; invalid values are rejected.

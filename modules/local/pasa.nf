@@ -56,7 +56,7 @@ process PASA {
     panta_refs: Path
 
     output:
-    record(meta: meta, scaffolds: file("*.scaffolds.fasta"), ctg1000: file("*.pasa1000.fasta"), ctg: file("*.pasa.fasta"))
+    record(meta: meta, scaffolds: file("*.scaffolds.fasta"), ctg1000: file("*.pasa1000.fasta"), ctg: file("*.pasa.fasta"), mqc: file('scgs_pasa_mqc.tsv'))
     topic:
     file("versions.yml") >> 'versions'
 
@@ -72,6 +72,10 @@ process PASA {
     fixSPAdesLen.py ${prefix}.pasa.fasta | sed 's/NODE_/PASA_/g' > ${prefix}.scaffolds.fasta
     faFilterByLen.pl ${prefix}.scaffolds.fasta 1000 > ${prefix}.pasa1000.fasta
     sed 's/_length.*\$//g' ${prefix}.pasa1000.fasta > ${prefix}.pasa.fasta
+
+    ${MultiqcTable.header('scgs_pasa', 'PASA Scaffolding', 'Sample\tContigs\tAssembly size (bp)')}
+    awk -v sample=${MultiqcTable.rowLabel(meta.id.toString())} '/^>/ { contigs++; next } { bases += length(\$0) }
+        END { printf "%s\\t%d\\t%.0f\\n", sample, contigs, bases }' "${prefix}.scaffolds.fasta" >> scgs_pasa_mqc.tsv
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

@@ -23,7 +23,7 @@ process GRAPHBIN {
     stageAs csv, 'csv/*'
 
     output:
-    record(out_put: file("binning", type: "dir"))
+    record(out_put: file("binning", type: "dir"), mqc: file('scgs_graphbin_mqc.tsv'))
     topic:
     file("versions.yml") >> 'versions'
 
@@ -54,6 +54,27 @@ process GRAPHBIN {
             "\$graph_input/graph.ids" "paths/\$sample.contigs.paths" > "\$graph_input/contigs.paths"
         graphbin --assembler spades --graph "gfa/\$sample.contigs.gfa" --contigs "\$graph_input/contigs.fasta" \\
             --paths "\$graph_input/contigs.paths" --binned "\$graph_input/binned.csv" --output "binning/\$sample"
+    done
+
+    ${MultiqcTable.header('scgs_graphbin', 'GraphBin Refinement', 'Sample\tStatus\tAssigned contigs\tBins')}
+    for directory in binning/*; do
+        [ -d "\$directory" ] || continue
+        sample=\$(basename "\$directory")
+        if [ -f "\$directory/graphbin_skipped.txt" ]; then
+            printf '%s\\tSkipped (no compatible classified contigs)\\t\\t\\n' "\$sample" >> scgs_graphbin_mqc.tsv
+            continue
+        fi
+        for assignments in "\$directory"/*graphbin_output.csv; do
+            [ -f "\$assignments" ] || continue
+            awk -F, -v sample="\$sample" '
+                NF >= 2 && \$1 != "contig" { contigs[\$1] = 1; bins[\$2] = 1 }
+                END {
+                    for (id in contigs) n_contigs++
+                    for (id in bins) n_bins++
+                    printf "%s\\tCompleted\\t%d\\t%d\\n", sample, n_contigs, n_bins
+                }
+            ' "\$assignments" >> scgs_graphbin_mqc.tsv
+        done
     done
 
     cat <<-END_VERSIONS > versions.yml

@@ -79,6 +79,10 @@ workflow NFCORE_PREPARE_DATABASES {
 workflow {
     main:
     BooleanParams.validate(params)
+    if (BooleanParams.value(params, 'mdmcleaner') &&
+        (BooleanParams.value(params, 'minimeta') || BooleanParams.value(params, 'prepare_databases'))) {
+        exit 1, '--mdmcleaner is available in SCGS prokaryotic SAG assembly mode'
+    }
     ch_published = channel.empty()
 
     if (BooleanParams.value(params, 'prepare_databases')) {

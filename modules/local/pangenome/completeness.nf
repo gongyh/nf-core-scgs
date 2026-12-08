@@ -11,11 +11,16 @@ process COMPLETENESS {
     tuple(meta: Map, contigs: Path, genus_name: String, pangenome_db: Path, core_genes_file: Path)
 
     output:
-    record(meta: meta, txt: file("${prefix}/completeness.txt"))
+    record(meta: meta, txt: file("${prefix}/completeness.txt"), mqc: file('scgs_mgpg_mqc.tsv'))
 
     script:
     prefix = task.ext.prefix ?: "${meta.id}"
     """
     mgpgtools.py core -db $pangenome_db -name $genus_name -fasta $contigs -coreGenes $core_genes_file -outdir ${prefix}
+    ${MultiqcTable.header('scgs_mgpg', 'MGPG Core Gene Completeness', 'Sample\tCore gene completeness (%)')}
+    awk -F ': ' -v sample=${MultiqcTable.rowLabel(meta.id.toString())} '\$1 == "Core Gene Completeness" {
+        printf "%s\\t%.2f\\n", sample, 100 * \$2
+    }' "${prefix}/completeness.txt" >> scgs_mgpg_mqc.tsv
+
     """
 }

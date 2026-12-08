@@ -7,13 +7,15 @@ import re
 import sys
 
 
-def read_actions(report):
+def read_actions(report, action_types=None):
     actions = {}
     with open(report, newline="", encoding="utf-8") as handle:
         for row in csv.reader(handle, delimiter="\t"):
             if not row or row[0].startswith("#"):
                 continue
             seq_id, length, action, intervals = row[:4]
+            if action_types is not None:
+                action_types[seq_id] = action if action_types.get(seq_id) != "ACTION_EXCLUDE" else "ACTION_EXCLUDE"
             seq_length = int(length)
             if action == "ACTION_EXCLUDE":
                 ranges = [(0, seq_length)]
@@ -57,7 +59,7 @@ def fasta_records(fasta):
 
 
 def clean_fasta(fasta, actions, min_length, spades_headers=False):
-    kept = 0
+    kept = kept_bases = flagged_bases = 0
     for header, sequence in fasta_records(fasta):
         seq_id = header.split(maxsplit=1)[0]
         length, ranges = actions.pop(seq_id, (len(sequence), []))
@@ -67,6 +69,7 @@ def clean_fasta(fasta, actions, min_length, spades_headers=False):
         # Emit the complement of the union of the contamination intervals.
         start = 0
         for end, next_start in sorted(ranges) + [(length, length)]:
+            flagged_bases += max(0, next_start - max(start, end))
             if end - start >= min_length:
                 fragment_header = header
                 if ranges:
@@ -81,6 +84,7 @@ def clean_fasta(fasta, actions, min_length, spades_headers=False):
                 for offset in range(start, end, 80):
                     print(sequence[offset : min(offset + 80, end)])
                 kept += 1
+                kept_bases += end - start
             start = max(start, next_start)
 
     if actions:
@@ -88,6 +92,7 @@ def clean_fasta(fasta, actions, min_length, spades_headers=False):
         raise ValueError(f"FCS-adaptor report refers to a contig absent from the FASTA: {missing_id}")
     if not kept:
         raise ValueError(f"No contigs at least {min_length} bp remain after FCS-adaptor cleaning")
+    return flagged_bases, kept, kept_bases
 
 
 def main():
@@ -95,11 +100,23 @@ def main():
     parser.add_argument("report", help="FCS-adaptor TSV report")
     parser.add_argument("min_length", type=int, help="Minimum length after cleanup")
     parser.add_argument("--spades-headers", action="store_true", help="Preserve SPAdes metadata on fragments")
+    parser.add_argument("--multiqc-sample", help="Write a MultiQC table for this sample")
     args = parser.parse_args()
     if args.min_length < 1:
         parser.error("min_length must be a positive integer")
     try:
-        clean_fasta(sys.stdin, read_actions(args.report), args.min_length, args.spades_headers)
+        action_types = {}
+        actions = read_actions(args.report, action_types)
+        metrics = clean_fasta(sys.stdin, actions, args.min_length, args.spades_headers)
+        if args.multiqc_sample:
+            with open("scgs_fcs_adaptor_mqc.tsv", "w", newline="", encoding="utf-8") as report:
+                report.write("# id: scgs_fcs_adaptor\n# section_name: FCS-adaptor Screening\n# plot_type: table\n")
+                report.write("# pconfig:\n#   id: scgs_fcs_adaptor_table\n")
+                writer = csv.writer(report, delimiter="\t", quoting=csv.QUOTE_NONNUMERIC)
+                writer.writerow(("Sample", "Contigs with trim calls", "Contigs with exclude calls",
+                                 "Bases flagged (bp)", "Retained fragments", "Retained bases (bp)"))
+                writer.writerow((args.multiqc_sample, list(action_types.values()).count("ACTION_TRIM"),
+                                 list(action_types.values()).count("ACTION_EXCLUDE"), *metrics))
     except ValueError as error:
         parser.exit(1, f"{error}\n")
 

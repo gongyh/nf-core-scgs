@@ -21,14 +21,24 @@ if (!require("RColorBrewer")) {
 }
 
 df <- data.frame()
+subset_kmers <- numeric(10)
 maxNK <- 1000
 for (i in 1:10) {
   fname <- paste0(prefix,"_cov31_p",i,".csv")
   data <- read.csv(fname, header=T)
+  subset_kmers[i] <- sum(data$NumKmers[grepl("^[0-9]+$", data$Covg)])
   data$group <- paste0(i*10, "%")
   df <- rbind(df, data)
   maxNK <- max(maxNK, data$NumKmers[-length(data$NumKmers)])
 }
+
+sample <- if (length(args) >= 3) args[3] else prefix
+points <- paste(sprintf('"%d": %.0f', seq(10, 100, 10), subset_kmers), collapse=", ")
+writeLines(c(
+  '{"id": "scgs_saturation", "section_name": "Read Saturation", "plot_type": "linegraph",',
+  '"pconfig": {"id": "scgs_saturation_linegraph", "xlab": "Read subset (%)", "ylab": "Number of k-mers"},',
+  sprintf('"data": {%s: {%s}}}', encodeString(sample, quote='"'), points)
+), "scgs_saturation_mqc.json")
 
 cols <- brewer.pal(n = 10, name = "Set3")
 pNK <- c(0)

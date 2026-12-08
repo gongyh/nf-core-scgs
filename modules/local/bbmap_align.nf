@@ -14,7 +14,7 @@ process BBMAP_ALIGN {
     ref: Path
 
     output:
-    record(meta: meta, clean_fastq: files("*_removehost*.fq.gz"), log: file("*.log"))
+    record(meta: meta, clean_fastq: files("*_removehost*.fq.gz"), log: file("*.log"), mqc: file('scgs_host_removal_mqc.tsv'))
     topic:
     file("versions.yml") >> 'versions'
 
@@ -49,6 +49,13 @@ process BBMAP_ALIGN {
         threads=$task.cpus \\
         -Xmx${task.memory.toGiga()}g \\
         &> ${prefix}.bbmap.log
+
+    ${MultiqcTable.header('scgs_host_removal', 'BBMap Host Read Removal', 'Sample\tHost-mapped reads (%)\tUnmapped reads (%)')}
+    awk -v sample=${MultiqcTable.rowLabel(meta.id.toString())} '
+        \$1 == "mapped:"   { mapped = \$2; sub(/%\$/, "", mapped) }
+        \$1 == "unmapped:" { unmapped = \$2; sub(/%\$/, "", unmapped) }
+        END { if (mapped != "" || unmapped != "") printf "%s\\t%s\\t%s\\n", sample, mapped, unmapped }
+    ' "${prefix}.bbmap.log" >> scgs_host_removal_mqc.tsv
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

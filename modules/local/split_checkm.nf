@@ -21,7 +21,7 @@ process SPLIT_CHECKM {
     stageAs kofam, 'results/kofam/*'
 
     output:
-    record(output: file("split", type: "dir"), fa: files("split/fa/*.fasta", optional: true), csv: files("split/*.csv"))
+    record(output: file("split", type: "dir"), fa: files("split/fa/*.fasta", optional: true), csv: files("split/*.csv"), mqc: file('split/scgs_split_checkm_mqc.tsv'))
     topic:
     file("split/versions.yml") >> 'versions'
 
@@ -43,6 +43,25 @@ process SPLIT_CHECKM {
         echo "No splited fasta with integrity greater than 40% and contamination less than 10%" > fa/no_fasta.txt
     fi
 
+
+    ${MultiqcTable.header('scgs_split_checkm', 'Split Bin Quality (CheckM)', 'Bin\tCompleteness (%)\tContamination (%)')}
+    for quality in *_checkM.tsv; do
+        [ -f "\$quality" ] || continue
+        assembly=\$(basename "\$quality" _checkM.tsv)
+        awk -F '\\t' -v assembly="\$assembly" '
+            NR == 1 {
+                for (i = 1; i <= NF; i++) {
+                    if (\$i == "Bin Id") bin_col = i
+                    if (\$i == "Completeness") complete_col = i
+                    if (\$i == "Contamination") contam_col = i
+                }
+                next
+            }
+            bin_col && complete_col && contam_col && \$bin_col != "" && \$complete_col != "" && \$contam_col != "" {
+                printf "%s | %s\\t%s\\t%s\\n", assembly, \$bin_col, \$complete_col, \$contam_col
+            }
+        ' "\$quality" >> scgs_split_checkm_mqc.tsv
+    done
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
