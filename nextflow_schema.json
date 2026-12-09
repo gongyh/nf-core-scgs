@@ -509,11 +509,11 @@
                 },
                 "metabuli_db": {
                     "type": "string",
-                    "description": "Path to the Metabuli database for taxonomy shared by SemiBin2 and TaxVAMB."
+                    "description": "Metabuli database directory. Enables TaxVAMB using sequence composition and taxonomy in SCGS mc mode and supplies taxonomy to TaxVAMB and SemiBin2 in MINIMETA."
                 },
                 "DNABERTS_dir": {
                     "type": "string",
-                    "description": "Path to the DNABERT-S model directory used by DCVBIN."
+                    "description": "Enable DCVBin with this DNABERT-S model directory. SCGS mc bins each sample using sequence features. MINIMETA also uses coverage."
                 },
                 "fcs_adaptor_mode": {
                     "type": "string",

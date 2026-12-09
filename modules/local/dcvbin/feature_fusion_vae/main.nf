@@ -9,7 +9,7 @@ process FEATURE_FUSION {
 
 
     input:
-    tuple(meta: Map, fpf_file: Path, tnf_file: Path, rpkm_file: Path)
+    tuple(meta: Map, fpf_file: Path, tnf_file: Path, rpkm_files: List<Path>)
 
     output:
     record(meta: meta, features: file("${prefix}_vae_features.npy"))
@@ -17,13 +17,13 @@ process FEATURE_FUSION {
     file('versions.yml') >> 'versions'
 
     script:
-    def args    = task.ext.args ?: ''
+    def rpkm_arg = rpkm_files ? "--rpkm_file ${MultiqcTable.quote(rpkm_files[0].name)}" : ''
     prefix = task.ext.prefix ?: "${meta.id}"
     """
     python ${projectDir}/bin/dcvbin/myvae/mainfiles/vaeTest_2.py \
         -dd "${fpf_file}" \
         -td "${tnf_file}" \
-        -rd "${rpkm_file}" \
+        ${rpkm_arg} \
         -vd "${prefix}_vae_features.npy"
 
     cat <<-END_VERSIONS > versions.yml

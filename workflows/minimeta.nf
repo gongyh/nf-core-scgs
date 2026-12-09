@@ -480,7 +480,7 @@ summary = [:]
     if (params.DNABERTS_dir != null){
         //FILTERED
         ch_merged_bai = ch_merged_bam.map { bam -> file("${bam}.bai") }
-        filter_contigs = FILTER_CONTIGS(ch_assembly, 2000)
+        filter_contigs = FILTER_CONTIGS(ch_assembly.map { fasta -> tuple([id: fasta.baseName], fasta) }, 2000)
         ch_filtered_fasta_with_meta = filter_contigs.map { result ->
             def fasta = result.filtered
             [ [id: fasta.baseName], fasta ]
@@ -491,7 +491,7 @@ summary = [:]
         ch_published = ch_published.mix(filter_bam.map { result -> [destination: 'filtered_bam', files: result] })
         ch_bam_path = ch_filtered_bam
         //DCVBIN
-        dcvbin = DCVBIN(ch_filtered_fasta_with_meta, ch_bam_path)
+        dcvbin = DCVBIN(ch_filtered_fasta_with_meta, ch_bam_path, true)
         ch_all_s2b = ch_all_s2b.mix(dcvbin.scaffolds2bin.map { _meta, file -> ['DCVBIN', file] })
         ch_multiqc_files = ch_multiqc_files.mix(dcvbin.mqc_tsv.map { meta, tsv -> tsv }.ifEmpty([]))
         ch_published = ch_published.mix(dcvbin.published)

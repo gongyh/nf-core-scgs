@@ -12,6 +12,8 @@ and processes data using the following steps:
 - [FastQC](#fastqc) - read quality control
 - [FCS-adaptor](#fcs-adaptor) - assembly adaptor and vector removal
 - [TaxBin](#taxbin) - taxonomic binning and per-bin quality in SCGS `mc` mode
+- [TaxVAMB](#taxvamb) - optional binning using sequence and taxonomy in SCGS `mc` mode
+- [DCVBin](#dcvbin) - optional sequence-based binning in SCGS `mc` mode
 - [MultiQC](#multiqc) - aggregate report, describing results of the whole pipeline
 
 ## TaxBin
@@ -28,6 +30,22 @@ a superkingdom outside Bacteria, Archaea and Eukaryota are left unbinned.
 - The TaxBin Quality table in MultiQC summarizes the estimates. Prokaryotic
   bins with completeness ≥40% and contamination ≤10% feed the downstream
   prokaryotic annotation and GTDB-Tk steps.
+
+## TaxVAMB
+
+With `--mode mc --metabuli_db`, SCGS writes TaxVAMB bin FASTAs, contig-to-bin
+assignments and clustering statistics to `binning/taxvamb/<sample>/`. The
+sample status is reported in `status.tsv` and MultiQC. TaxVAMB skips samples
+with fewer than two eligible contigs or without any assigned taxonomy among
+eligible contigs.
+
+## DCVBin
+
+With `--mode mc --DNABERTS_dir`, SCGS writes each sample's DCVBin FASTAs
+and contig-to-bin assignments under `dcvbin/<sample>/`. DCVBin and TaxBin
+publish separate bin sets. The DCVBin table in MultiQC reports each sample's
+bin and assigned-contig counts. Samples without contigs at least 2,000 bp
+are skipped by DCVBin.
 
 ## Bulk species dominance
 

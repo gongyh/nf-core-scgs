@@ -15,10 +15,8 @@ process DCVBIN_BIN {
     file('versions.yml') >> 'versions'
 
     script:
-    def args    = task.ext.args ?: ''
     prefix = task.ext.prefix ?: "${meta.id}"
     """
-    set +e
     export QT_XCB_GL_INTEGRATION="none"
     mkdir -p "${prefix}_bins"
     python ${projectDir}/bin/dcvbin/scripts/myCluster_2.py \
@@ -27,18 +25,21 @@ process DCVBIN_BIN {
         -fd "${fasta_file}" \
         -bd "${prefix}_bins" \
         -cvf "${cluster_value_file}"
-    grep '^>' "${fasta_file}" | sed 's/^>//' > ${prefix}_contig_names.txt
+    awk '/^>/ { print substr(\$1, 2) }' "${fasta_file}" > ${prefix}_contig_names.txt
     paste ${prefix}_contig_names.txt ${prefix}_prinum.txt > ${prefix}_scaffolds2bin.tsv
-    N_BINS=\$(ls -1 ${prefix}_bins/*.fa 2>/dev/null | wc -l)
+    N_BINS=\$(find "${prefix}_bins" -name '*.fasta' -type f | wc -l)
     N_CONTIGS=\$(wc -l < ${prefix}_prinum.txt)
-    echo -e "Metric\\tValue" > ${prefix}_mqc.tsv
-    echo -e "Number of bins\\t\${N_BINS}" >> ${prefix}_mqc.tsv
-    echo -e "Number of contigs in bins\\t\${N_CONTIGS}" >> ${prefix}_mqc.tsv
+    cat > "${prefix}_mqc.tsv" <<'EOF'
+    # id: dcvbin
+    # section_name: DCVBin
+    # plot_type: table
+    EOF
+    printf 'Sample\\tBins\\tBinned contigs\\n' >> "${prefix}_mqc.tsv"
+    printf '%s\\t%s\\t%s\\n' ${MultiqcTable.rowLabel(meta.id.toString())} "\${N_BINS}" "\${N_CONTIGS}" >> "${prefix}_mqc.tsv"
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
         dcvbin: 732ee4257f7da200994f4c105e9dacbc74242883
     END_VERSIONS
-    exit 0
     """
 }

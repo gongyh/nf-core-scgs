@@ -1,6 +1,5 @@
 import parsecontigs
 import vambtools
-import parsebam
 import argparse
 from typing import Optional, Tuple, Union, cast
 from pathlib import Path
@@ -10,7 +9,6 @@ from loguru import logger
 from math import isfinite
 import time
 import os
-import pycoverm
 
 parser = argparse.ArgumentParser(description="提取tnf,rpkm")
 parser.add_argument('-od','--output_dir',type=str,help="输出路径")
@@ -75,6 +73,12 @@ with vambtools.Reader(args.fasta_file) as file:
 
 
 composition.save(Path(args.output_dir).joinpath(f"{base_name}_tnf.npz"))
+
+if args.bam_file is None:
+    sys.exit(0)
+
+import parsebam
+import pycoverm
 
 binsplitter = vambtools.BinSplitter.inert_splitter()
 binsplitter.initialize(composition.metadata.identifiers)

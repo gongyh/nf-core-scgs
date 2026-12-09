@@ -65,14 +65,14 @@ def set_batchsize(
         dataset=data_loader.dataset,
         batch_size=batch_size,
         shuffle=not encode,
-        drop_last=False,
-        num_workers=1 if encode else data_loader.num_workers,
+        drop_last=not encode and data_loader.drop_last and len(data_loader.dataset) % batch_size == 1,
+        num_workers=min(1, data_loader.num_workers) if encode else data_loader.num_workers,
         pin_memory=data_loader.pin_memory,
     )
 
 
 def make_dataloader(
-    rpkm: _np.ndarray,
+    rpkm: Optional[_np.ndarray],
     tnf: _np.ndarray,
     dbf:_np.ndarray,
     lengths: _np.ndarray,
@@ -86,7 +86,7 @@ def make_dataloader(
     The data are normalized versions of the input datasets.
 
     Inputs:
-        rpkm: RPKM matrix (N_contigs x N_samples)
+        rpkm: RPKM matrix (N_contigs x N_samples), or None for sequence-only features
         tnf: TNF matrix (N_contigs x N_TNF)
         lengths: Numpy array of sequence length (N_contigs)
         batchsize: Starting size of minibatches for dataloader
@@ -97,8 +97,13 @@ def make_dataloader(
         DataLoader: An object feeding data to the VAE
     """
 
-    if not isinstance(rpkm, _np.ndarray) or not isinstance(tnf, _np.ndarray) or not isinstance(dbf,_np.ndarray):
-        raise ValueError("TNF and RPKM must be Numpy arrays")
+    if rpkm is not None and (not isinstance(rpkm, _np.ndarray) or rpkm.ndim != 2 or rpkm.shape[1] == 0):
+        raise ValueError("RPKM must be a two-dimensional matrix with at least one sample")
+    use_coverage = rpkm is not None
+    if not use_coverage:
+        rpkm = _np.empty((len(lengths), 0), dtype=_np.float32)
+    if not isinstance(tnf, _np.ndarray) or not isinstance(dbf, _np.ndarray):
+        raise ValueError("TNF and DNABERT-S features must be Numpy arrays")
 
     if batchsize < 1:
         raise ValueError(f"Batch size must be minimum 1, not {batchsize}")
@@ -116,6 +121,40 @@ def make_dataloader(
         tnf = tnf.copy()
         dbf = dbf.copy()
 
+    total_abundance = _np.empty((len(lengths), 0), dtype=_np.float32)
+    if use_coverage:
+        total_abundance = normalize_abundance(rpkm)
+    _vambtools.zscore(tnf, axis=0, inplace=True)
+    _vambtools.zscore(dbf, axis=0, inplace=True)
+
+    lengths = lengths.astype(_np.float32)
+    weights = _np.log(lengths).astype(_np.float32) - 5.0
+    weights[weights < 2.0] = 2.0
+    weights *= len(weights) / weights.sum()
+
+    dataset = _TensorDataset(
+        _torch.from_numpy(rpkm),
+        _torch.from_numpy(tnf),
+        _torch.from_numpy(dbf),
+        _torch.from_numpy(total_abundance),
+        _torch.from_numpy(weights.reshape(-1, 1)),
+    )
+    # BatchNorm requires at least two rows during training. Keep every row
+    # in the encoding pass regardless of the training batch size.
+    if not use_coverage and len(dataset) > 1:
+        batchsize = min(batchsize, len(dataset))
+    workers = (4 if cuda else 1) if use_coverage else 0
+    return _DataLoader(
+        dataset=dataset,
+        batch_size=batchsize,
+        drop_last=not use_coverage and len(dataset) % batchsize == 1,
+        shuffle=True,
+        num_workers=workers,
+        pin_memory=cuda,
+    )
+
+
+def normalize_abundance(rpkm):
     # Normalize samples to have same depth
     # 使得样本具有同样的深度，不会受到测序深度的影响
     sample_depths_sum = rpkm.sum(axis=0)
@@ -138,38 +177,7 @@ def make_dataloader(
     # Normalize TNF and total abundance to make SSE loss work better
     total_abundance = _np.log(total_abundance.clip(min=0.001))
     _vambtools.zscore(total_abundance, inplace=True)
-    _vambtools.zscore(tnf, axis=0, inplace=True)
-    _vambtools.zscore(dbf, axis=0, inplace=True) # dbf
-    total_abundance.shape = (len(total_abundance), 1)
-
-    # Create weights
-    lengths = (lengths).astype(_np.float32)
-    weights = _np.log(lengths).astype(_np.float32) - 5.0
-    weights[weights < 2.0] = 2.0
-    weights *= len(weights) / weights.sum()
-    weights.shape = (len(weights), 1)
-
-    ### Create final tensors and dataloader ###
-    depthstensor = _torch.from_numpy(rpkm)  # this is a no-copy operation
-    tnftensor = _torch.from_numpy(tnf)
-    dbftensor = _torch.from_numpy(dbf)
-
-    total_abundance_tensor = _torch.from_numpy(total_abundance)
-    weightstensor = _torch.from_numpy(weights)
-    n_workers = 4 if cuda else 1
-    dataset = _TensorDataset(
-        depthstensor, tnftensor, dbftensor, total_abundance_tensor, weightstensor
-    )
-    dataloader = _DataLoader(
-        dataset=dataset,
-        batch_size=batchsize,
-        drop_last=False,
-        shuffle=True,
-        num_workers=n_workers,
-        pin_memory=cuda,
-    )
-
-    return dataloader
+    return total_abundance.reshape(-1, 1)
 
 
 class VAE(_nn.Module):
@@ -208,8 +216,8 @@ class VAE(_nn.Module):
         if nlatent < 1:
             raise ValueError(f"Minimum 1 latent neuron, not {nlatent}")
 
-        if nsamples < 1:
-            raise ValueError(f"nsamples must be > 0, not {nsamples}")
+        if nsamples < 0:
+            raise ValueError(f"nsamples must be >= 0, not {nsamples}")
 
         # If only 1 sample, we weigh alpha and nhiddens differently
         if alpha is None:
@@ -242,6 +250,8 @@ class VAE(_nn.Module):
         self.nsamples = nsamples
         self.ntnf = 103
         self.ndbf = 768
+        self.nabundance = int(nsamples > 0)
+        feature_width = self.nsamples + self.ntnf + self.ndbf + self.nabundance
         self.alpha = alpha
         self.beta = beta
         self.nhiddens = nhiddens # [512, 512] if nsamples > 1 else [256, 256]
@@ -256,8 +266,7 @@ class VAE(_nn.Module):
 
         # Add all other hidden layers
         for nin, nout in zip(
-            # + 1 for the total abundance
-            [self.nsamples + self.ntnf +self.ndbf + 1] + self.nhiddens,
+            [feature_width] + self.nhiddens,
             self.nhiddens,
         ):
             self.encoderlayers.append(_nn.Linear(nin, nout))
@@ -271,8 +280,7 @@ class VAE(_nn.Module):
             self.decoderlayers.append(_nn.Linear(nin, nout))
             self.decodernorms.append(_nn.BatchNorm1d(nout))
 
-        # Reconstruction (output) layer. + 1 for the total abundance
-        self.outputlayer = _nn.Linear(self.nhiddens[0], self.nsamples + self.ntnf + self.ndbf + 1)
+        self.outputlayer = _nn.Linear(self.nhiddens[0], feature_width)
 
         # Activation functions
         self.relu = _nn.LeakyReLU()
@@ -325,9 +333,10 @@ class VAE(_nn.Module):
         depths_out = reconstruction.narrow(1, 0, self.nsamples)
         tnf_out = reconstruction.narrow(1, self.nsamples, self.ntnf)
         dbf_out = reconstruction.narrow(1, self.nsamples, self.ndbf)
-        abundance_out = reconstruction.narrow(1, self.nsamples + self.ntnf + self.ndbf, 1)
+        abundance_out = reconstruction.narrow(1, self.nsamples + self.ntnf + self.ndbf, self.nabundance)
 
-        depths_out = _softmax(depths_out, dim=1)
+        if self.nsamples:
+            depths_out = _softmax(depths_out, dim=1)
 
         return depths_out, tnf_out, dbf_out, abundance_out
 
@@ -364,14 +373,14 @@ class VAE(_nn.Module):
         dbe = (dbf_out-dbf_in).pow(2).sum(dim=1) # dbf也定义为误差平方和
         # Avoid having the denominator be zero
         # 单样本，ce_weight的权重设为0
-        if self.nsamples == 1:
+        if self.nsamples <= 1:
             ce_weight = 0.0
         else:
             ce_weight = ((1 - self.alpha) * (self.nsamples - 1)) / (
                 self.nsamples * _log(self.nsamples)
             )
 
-        ab_sse_weight = (1 - self.alpha) * (1 / self.nsamples)
+        ab_sse_weight = (1 - self.alpha) / self.nsamples if self.nsamples else 0.0
         sse_weight = self.alpha / self.ntnf
         dbe_weight= self.alpha / self.ndbf
         kld_weight = 1 / (self.nlatent * self.beta)

@@ -54,6 +54,8 @@ def helpMessage() {
     --doubletd                    Detect doublets after MonoVar calling in sc mode
     --genomad                     Run geNomad analysis
     --checkm2                     Run CheckM2 when --checkm2_db is available
+    --DNABERTS_dir <path>         Enable per-sample DCVBin in mc mode using sequence features
+    --metabuli_db <path>          Enable per-sample TaxVAMB in mc mode using sequence and taxonomy
     --split_bac_level <level>     TaxBin prokaryotic taxonomic level in mc mode (default: genus)
     --split_euk_level <level>     TaxBin eukaryotic taxonomic level in mc mode (default: genus)
     --graphbin                    Refine BlobTools assignments on de novo assemblies in sc mode
@@ -247,6 +249,10 @@ include { RAGTAG                } from '../modules/local/ragtag'
 /** subworkflow */
 include { VG                    } from '../subworkflows/local/vg'
 include { TAXBIN                } from '../subworkflows/local/taxbin'
+include { DCVBIN                } from '../subworkflows/local/dcvbin'
+include { FILTER_CONTIGS        } from '../modules/local/filter_contigs'
+include { TAXVAMB_SEQUENCE     } from '../modules/local/taxvamb_sequence'
+include { METABULI_CONTIG_TAXONOMY } from '../subworkflows/local/metabuli_contig_taxonomy'
 
 workflow SCGS {
     main:
@@ -337,6 +343,14 @@ if (mc_mode) {
     if (split_euk && !params.eukcc_db) {
         exit 1, '--split_euk requires --eukcc_db in mc mode'
     }
+}
+dcvbin_enabled = mc_mode && params.DNABERTS_dir != null
+if (dcvbin_enabled && !file(params.DNABERTS_dir).isDirectory()) {
+    exit 1, "DNABERT-S model directory not found: ${params.DNABERTS_dir}"
+}
+taxvamb_enabled = mc_mode && params.metabuli_db != null
+if (taxvamb_enabled && !file(params.metabuli_db).isDirectory()) {
+    exit 1, "Metabuli database directory not found: ${params.metabuli_db}"
 }
 bulk_abundance = bulk_species_options ? file(params.bulk_abundance, glob: false, checkIfExists: true) : null
 if (bulk_abundance && !bulk_abundance.isFile()) exit 1, '--bulk_abundance must be a TSV file'
@@ -1212,7 +1226,31 @@ summary = [:]
         final_genomes = TAXBIN.out.genomes
         ch_multiqc_files = ch_multiqc_files.mix(TAXBIN.out.mqc)
         ch_published = ch_published.mix(TAXBIN.out.published)
-
+    }
+    if (dcvbin_enabled) {
+        dcvbin_contigs = FILTER_CONTIGS(ctg1000, 2000)
+        dcvbin = DCVBIN(
+            dcvbin_contigs.filter { result -> result.filtered.size() > 0 }
+                .map { result -> tuple(result.meta, result.filtered) },
+            channel.empty(),
+            false
+        )
+        ch_multiqc_files = ch_multiqc_files.mix(dcvbin.mqc_tsv.map { _meta, tsv -> tsv })
+        ch_published = ch_published.mix(dcvbin.published)
+    }
+    if (taxvamb_enabled) {
+        METABULI_CONTIG_TAXONOMY(ctg1000, file(params.metabuli_db, type: 'dir', checkIfExists: true))
+        taxvamb_input = ctg1000.join(METABULI_CONTIG_TAXONOMY.out.taxonomy, failOnMismatch: true)
+            .map { meta, assembly, taxonomy -> tuple(meta, assembly, taxonomy) }
+        taxvamb = TAXVAMB_SEQUENCE(taxvamb_input)
+        ch_multiqc_files = ch_multiqc_files.mix(
+            METABULI_CONTIG_TAXONOMY.out.mqc_tsv,
+            taxvamb.map { result -> result.mqc_tsv }
+        )
+        ch_published = ch_published.mix(
+            METABULI_CONTIG_TAXONOMY.out.published,
+            taxvamb.map { result -> [destination: 'binning/taxvamb', files: [result.results]] }
+        )
     }
 
     ch_annotation_taxa = channel.empty()

@@ -57,13 +57,13 @@ directory.
 | `krona`           | `krona_db/taxonomy.tab`                     | `--krona_db /path/to/krona_db/taxonomy.tab`                         | SCGS                               |
 | `gtdb`            | `gtdb_db/`                                  | `--gtdb /path/to/gtdb_db`                                           | SCGS and MINIMETA                  |
 | `blob`            | `blob_db/nodesDB.txt`                       | `--blob_db /path/to/blob_db/nodesDB.txt`                            | SCGS                               |
-| `metabuli`        | `metabuli_db/`                              | `--metabuli_db /path/to/metabuli_db`                                | MINIMETA                           |
+| `metabuli`        | `metabuli_db/`                              | `--metabuli_db /path/to/metabuli_db`                                | SCGS `mc` and MINIMETA             |
 | `genomad`         | `db/`                                       | `--genomad_db /path/to/db`                                          | SCGS                               |
 | `nt`              | `nt_db/`                                    | `--nt_db /path/to/nt_db`                                            | SCGS                               |
 | `core_nt`         | `core_nt_db/`                               | `--nt_db /path/to/core_nt_db`                                       | SCGS                               |
 | `bakta`           | `bakta_db/`                                 | `--bakta_db /path/to/bakta_db`                                      | SCGS and MINIMETA                  |
 | `pgap`            | `pgap_db/`                                  | `--pgap_dir /path/to/pgap_db`                                       | SCGS and MINIMETA                  |
-| `dnaberts`        | `dnaberts_db/`                              | `--DNABERTS_dir /path/to/dnaberts_db`                               | MINIMETA                           |
+| `dnaberts`        | `dnaberts_db/`                              | `--DNABERTS_dir /path/to/dnaberts_db`                               | SCGS `mc` and MINIMETA             |
 | `eukcc`           | `eukcc_db/`                                 | `--eukcc_db /path/to/eukcc_db`                                      | SCGS                               |
 | `mdmcleaner`      | `mdmcleaner_db/gtdb/`                       | `--mdmcleaner --mdmcleaner_db /path/to/mdmcleaner_db`               | SCGS (prokaryotic SAG)             |
 | `fcs_gx`          | `fcs_gx_db/`                                | `--fcs_gx --fcs_gx_db /path/to/fcs_gx_db`                           | SCGS (bulk DNA and eukaryotic SAG) |
@@ -108,9 +108,9 @@ To prepare just these files, run
 and pass the resulting `./databases/pgap_db` as `--pgap_dir`. Nextflow runs
 TaxCheck and annotation in the matching PGAP container. [NCBI PGAP installation](https://github.com/ncbi/pgap/wiki/Installation)
 
-`metabuli` provides shared contig taxonomy for SemiBin2 semi-supervised
-training and the optional TaxVAMB branch. Without this database, SemiBin2
-runs self-supervised training and TaxVAMB is skipped.
+`metabuli` enables TaxVAMB in SCGS `mc` mode and MINIMETA. In MINIMETA, it
+also provides contig taxonomy for SemiBin2 semi-supervised training. Without
+this database, MINIMETA runs SemiBin2 in self-supervised mode.
 
 KOfam annotation requires both `--kofam_profile` and `--kofam_kolist`.
 EggNOG annotation requires `--eggnog_db`. In both cases, the corresponding

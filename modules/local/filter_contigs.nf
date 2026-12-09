@@ -1,18 +1,18 @@
 nextflow.enable.types = true
 
 process FILTER_CONTIGS {
-    tag "filter_contigs"
+    tag "${meta.id}"
     label 'process_low'
 
     conda "bioconda::seqkit=2.3.1"
     container "quay.io/biocontainers/seqkit:2.3.1--h9ee0642_0"
 
     input:
-    fasta: Path
+    tuple(meta: Map, fasta: Path)
     min_len: Integer
 
     output:
-    record(filtered: file('filtered.fasta'))
+    record(meta: meta, filtered: file('filtered.fasta'))
     topic:
     file('versions.yml') >> 'versions'
     script:

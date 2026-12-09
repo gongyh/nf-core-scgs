@@ -111,6 +111,23 @@ nextflow run . -profile base,docker --reads '*_R{1,2}.fastq.gz' \
 Use the [MINIMETA workflow](../MINIMETA.md) to assemble multiple input
 samples jointly.
 
+#### TaxVAMB in mc mode
+
+Provide `--metabuli_db /path/to/metabuli_db` with `--mode mc` to run TaxVAMB
+independently on each sample. The model uses tetranucleotide frequencies and
+Metabuli taxonomy for cleaned contigs of at least 2,000 bp. It uses Metabuli
+labels directly and requires neither BAM nor abundance input.
+[Database setup](configuration/databases.md) · [TaxVAMB outputs](output.md#taxvamb)
+
+#### DCVBin in mc mode
+
+Pass `--DNABERTS_dir /path/to/dnaberts_db` in `--mode mc` to run DCVBin
+independently on each sample's cleaned contigs of at least 2,000 bp.
+DCVBin fuses DNABERT-S embeddings and tetranucleotide frequencies in a VAE
+and uses marker genes to guide clustering. SCGS uses sequence features only.
+The `gpu` profile enables GPU acceleration where available. See the
+[database setup](configuration/databases.md) and [DCVBin outputs](output.md#dcvbin).
+
 #### Bulk assembly
 
 For `--mode bulk`, choose the SPAdes strategy with `--bulk_ass_mode`.
