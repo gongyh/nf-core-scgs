@@ -92,15 +92,23 @@ to run VG. ACDC uses `--acdc` and `--kraken1_db` with BlobTools taxonomy.
 original SPAdes graph paths on assemblies without PASA scaffolding. MonoVar,
 copy-number variant calling and doublet detection are also specific to `sc`.
 
-In `mc` mode, SCGS assembles each sample independently. TaxBin groups
-contigs by their BlobTools taxonomy within each sample. Multiple samples
-can be supplied in one run. Keep assembly enabled and supply `--nt_db`
-and `--blob_db` with `--blastn` and `--blob` enabled.
+In `mc` mode, SCGS assembles each sample independently. Multiple samples
+can be supplied in one run. Keep assembly enabled and configure at least one
+binning method. SCGS runs every available method, logs missing or invalid
+resources for skipped methods, and stops at startup if none are available.
 
-TaxBin records bacterial and archaeal bins as prokaryotic and sends them to
-CheckM. It sends eukaryotic bins to EukCC and requires `--eukcc_db` when
-such bins are found. The binning rank defaults to genus and can be set with
-`--split_bac_level` and `--split_euk_level`. See the [TaxBin outputs](output.md#taxbin).
+| Method  | Required resources                                             |
+| ------- | -------------------------------------------------------------- |
+| TaxBin  | `--nt_db` and `--blob_db` with `--blastn` and `--blob` enabled |
+| DCVBin  | `--DNABERTS_dir`                                               |
+| TaxVAMB | `--metabuli_db`                                                |
+
+TaxBin groups contigs by BlobTools taxonomy and estimates prokaryotic bin
+quality with CheckM. Supply `--eukcc_db` to estimate eukaryotic bin quality
+with EukCC. Without a usable EukCC database, TaxBin retains the eukaryotic
+bins and reports `no_estimate`. The binning rank defaults to genus and can
+be set with `--split_bac_level` and `--split_euk_level`.
+[TaxBin outputs](output.md#taxbin)
 
 ```bash
 nextflow run . -profile base,docker --reads '*_R{1,2}.fastq.gz' \

@@ -8,7 +8,7 @@ class BooleanParams {
         'no_normalize', 'euk', 'fungus', 'saturation', 'snv', 'cnv',
         'doubletd', 'bbmap', 'kraken', 'genomad', 'checkm2', 'blastn',
         'blob', 'acdc', 'pangenome', 'completeness', 'tree', 'eggnog',
-        'kofam', 'acquired', 'point', 'split_euk', 'graphbin',
+        'kofam', 'acquired', 'point', 'graphbin',
         'gtdbtk', 'pasa', 'run_cooccurrence_checkm', 'nanopore', 'remap', 'mdmcleaner',
         'sag_auto_decontam', 'fcs_gx'
     ].asImmutable()

@@ -35,15 +35,15 @@ workflow TAXBIN {
     }
 
     checkm = CHECKM_LINEAGEWF(by_domain.prokaryote.collect { _meta, fasta -> fasta }, false)
-    eukaryotes = by_domain.eukaryote.map { meta, fasta ->
-        if (!eukcc_db) error "TaxBin found eukaryotic bin ${meta.id}. Supply --eukcc_db to run EukCC."
-        tuple(meta, fasta)
+    eukcc_dirs = channel.empty()
+    if (eukcc_db) {
+        eukcc = EUKCC(by_domain.eukaryote, eukcc_db)
+        eukcc_dirs = eukcc.map { result -> result.out_put }
     }
-    eukcc = EUKCC(eukaryotes, eukcc_db ?: file('/dev/null'))
     report = TAXBIN_REPORT(
         assigned.map { result -> result.manifest }.toList(),
         checkm.map { result -> result.txt }.toList(),
-        eukcc.map { result -> result.out_put }.toList()
+        eukcc_dirs.toList()
     )
     passing_ids = report.map { result -> [ids: result.passed.readLines().toSet()] }
     passing_prokaryotes = by_domain.prokaryote.combine(passing_ids)
@@ -54,7 +54,7 @@ workflow TAXBIN {
         [destination: "taxbin/samples/${result.meta.id}", files: [result.bins, result.manifest, result.assignments]]
     }.mix(
         checkm.map { result -> [destination: 'taxbin/checkm', files: [result.txt]] },
-        eukcc.map { result -> [destination: 'taxbin/eukcc', files: [result.out_put]] },
+        eukcc_dirs.map { directory -> [destination: 'taxbin/eukcc', files: [directory]] },
         report.map { result -> [destination: 'taxbin', files: [result.table, result.mqc]] }
     )
 

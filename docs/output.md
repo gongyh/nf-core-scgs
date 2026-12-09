@@ -18,7 +18,7 @@ and processes data using the following steps:
 
 ## TaxBin
 
-In SCGS `mc` mode, `taxbin/bins.tsv` contains one row per bin across all
+When TaxBin runs in SCGS `mc` mode, `taxbin/bins.tsv` contains one row per bin across all
 samples, including its domain, taxonomy, contig count, total bases, estimator,
 completeness and contamination. Bins without an estimate have blank quality
 values and the status `no_estimate`. Contigs with an unassigned binning rank or
@@ -26,7 +26,8 @@ a superkingdom outside Bacteria, Archaea and Eukaryota are left unbinned.
 
 - `taxbin/samples/<sample>/` contains bin FASTAs, the sample manifest and
   contig-to-bin assignments. The bin ID appears in both the manifest and the FASTA filename.
-- `taxbin/checkm/` and `taxbin/eukcc/` contain the original quality reports.
+- `taxbin/checkm/` and `taxbin/eukcc/` contain the original quality reports
+  when available. EukCC estimates require `--eukcc_db`.
 - The TaxBin Quality table in MultiQC summarizes the estimates. Prokaryotic
   bins with completeness ≥40% and contamination ≤10% feed the downstream
   prokaryotic annotation and GTDB-Tk steps.

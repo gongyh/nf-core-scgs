@@ -25,10 +25,10 @@ or renormalized, even when the named species in a sample sum to less than 100%.
 ## Enable the comparison
 
 Both workflows require `--gtdb` and enabled GTDB-Tk (`--gtdbtk true`, the
-default). SCGS also requires `--mode mc` and its contig taxonomy inputs
-(`--blastn`, `--nt_db`, `--blob`, and `--blob_db`). Supply `--eukcc_db` if
-TaxBin detects eukaryotic bins. SCGS uses the prokaryotic bins that pass
-CheckM quality filtering. MINIMETA uses the final DAS Tool bins.
+default). SCGS also requires `--mode mc` and the inputs for TaxBin
+(`--blastn`, `--nt_db`, `--blob`, and `--blob_db`). SCGS uses the
+prokaryotic bins that pass CheckM quality filtering. MINIMETA uses the
+final DAS Tool bins.
 
 ```bash
 # SCGS: mini-meta reads for one sample

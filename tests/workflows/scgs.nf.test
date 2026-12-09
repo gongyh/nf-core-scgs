@@ -44,7 +44,7 @@ nextflow_workflow {
         }
     }
 
-    test("Bulk dominance requires the SCGS contig taxonomy inputs") {
+    test("Bulk dominance requires TaxBin contig taxonomy inputs") {
         tag "bulk-species"
         when {
             params {
@@ -55,7 +55,7 @@ nextflow_workflow {
         }
         then {
             assert !workflow.success
-            assert workflow.stdout.any { it.contains('--mode mc requires contig taxonomy') }
+            assert workflow.stdout.any { it.contains('--bulk_abundance requires TaxBin with contig taxonomy') }
         }
     }
 
@@ -83,6 +83,23 @@ nextflow_workflow {
         then {
             assert !workflow.success
             assert workflow.stdout.any { it.contains('--mode mc requires --ass true') }
+        }
+    }
+
+    test("SCGS mc mode reports why each binning method is unavailable") {
+        tag "scgs-mode"
+        when {
+            params {
+                mode = 'mc'
+                nt_db = "$baseDir/test-datasets"
+            }
+        }
+        then {
+            assert !workflow.success
+            assert workflow.stdout.any { it.contains('--mode mc requires at least one available binning method') }
+            assert workflow.stdout.any { it.contains('TaxBin unavailable') && it.contains('--nt_db must contain') && it.contains('--blob_db') }
+            assert workflow.stdout.any { it.contains('DCVBin unavailable') && it.contains('--DNABERTS_dir') }
+            assert workflow.stdout.any { it.contains('TaxVAMB unavailable') && it.contains('--metabuli_db') }
         }
     }
 

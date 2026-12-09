@@ -11,6 +11,7 @@ def helpMessage() {
     --readPaths <list>            Structured sample/read list supplied in a Nextflow config
     --single_end                  Treat input reads as single-end
     --mode <bulk|sc|mc>           Select pure-culture bulk, single-cell (default), or multi-cell mini-meta
+                                  mc requires resources for at least one of TaxBin, DCVBin, or TaxVAMB
 
     Reference options:
     --genome <name>               Configured iGenomes reference name
@@ -99,7 +100,7 @@ def helpMessage() {
     --pgap_organisms <tsv>        Per-bin PGAP organism names (id and organism columns)
     --prokka_proteins <path>      Trusted protein FASTA for Prokka or Bakta
     --bakta_db <path>             Bakta database directory
-    --eukcc_db <path>             EukCC database (required when TaxBin detects eukaryotic bins)
+    --eukcc_db <path>             EukCC database for eukaryotic bin quality estimates
     --gtdb <path>                 GTDB database
     --bulk_abundance <path>       Optional Sylph bulk relative-abundance TSV (requires mc mode and GTDB-Tk)
     --bulk_top_n <int>            Maximum rank for bulk dominance (default: 10)
@@ -329,29 +330,29 @@ bulk_ass_mode = params.bulk_ass_mode
 if (!(bulk_ass_mode in ['isolate', 'careful', 'meta'])) {
     exit 1, "--bulk_ass_mode must be isolate, careful, or meta (got: ${bulk_ass_mode})"
 }
-split_euk = BooleanParams.value(params, 'split_euk')
 bulk_species_options = BulkSpeciesParams.validate(params, scgs_mode)
-if (split_euk && !mc_mode) {
-    exit 1, '--split_euk requires --mode mc'
-}
+mc_binning = [:]
+mc_methods = []
 if (mc_mode) {
     if (!ass) exit 1, '--mode mc requires --ass true for per-sample assembly and binning'
-    if (!BooleanParams.value(params, 'blastn') || !params.nt_db ||
-        !BooleanParams.value(params, 'blob') || !params.blob_db) {
-        exit 1, '--mode mc requires contig taxonomy. Enable --blastn and --blob and supply --nt_db and --blob_db.'
+    mc_binning = McBinningParams.resolve(params)
+    mc_methods = mc_binning.issues.findAll { _method, issues -> issues.isEmpty() }.keySet()
+    if (bulk_species_options && !('TaxBin' in mc_methods)) {
+        exit 1, "SCGS --bulk_abundance requires TaxBin with contig taxonomy (${mc_binning.issues.TaxBin.join(', ')})."
     }
-    if (split_euk && !params.eukcc_db) {
-        exit 1, '--split_euk requires --eukcc_db in mc mode'
+    def unavailable = mc_binning.issues.findAll { _method, issues -> issues }
+        .collect { method, issues -> "${method} unavailable (${issues.join(', ')})" }
+    if (!mc_methods) {
+        exit 1, "--mode mc requires at least one available binning method.\n${unavailable.join('\n')}"
+    }
+    unavailable.each { log.warn(it) }
+    if ('TaxBin' in mc_methods && mc_binning.eukcc_issue) {
+        log.warn "TaxBin eukaryotic bins will have no quality estimate (${mc_binning.eukcc_issue})."
     }
 }
-dcvbin_enabled = mc_mode && params.DNABERTS_dir != null
-if (dcvbin_enabled && !file(params.DNABERTS_dir).isDirectory()) {
-    exit 1, "DNABERT-S model directory not found: ${params.DNABERTS_dir}"
-}
-taxvamb_enabled = mc_mode && params.metabuli_db != null
-if (taxvamb_enabled && !file(params.metabuli_db).isDirectory()) {
-    exit 1, "Metabuli database directory not found: ${params.metabuli_db}"
-}
+taxbin_enabled = 'TaxBin' in mc_methods
+dcvbin_enabled = 'DCVBin' in mc_methods
+taxvamb_enabled = 'TaxVAMB' in mc_methods
 bulk_abundance = bulk_species_options ? file(params.bulk_abundance, glob: false, checkIfExists: true) : null
 if (bulk_abundance && !bulk_abundance.isFile()) exit 1, '--bulk_abundance must be a TSV file'
 
@@ -457,7 +458,9 @@ if (params.genomad_db) {
 
 // Configurable BLAST nucleotide database
 nt_db = false
-if (params.nt_db) {
+if (mc_mode) {
+    nt_db = mc_binning.nt_db
+} else if (params.nt_db) {
     nt_db = file(params.nt_db)
     if( !nt_db.exists() ) exit 1, "BLAST database directory not found: ${params.nt_db}"
 } else {
@@ -501,7 +504,9 @@ if (params.kraken2_db) {
 
 // Configurable Blobtools nodesDB.txt
 blob_db = false
-if (params.blob_db) {
+if (mc_mode) {
+    blob_db = mc_binning.blob_db
+} else if (params.blob_db) {
     blob_db = file(params.blob_db)
     if( !blob_db.exists() ) exit 1, "Blobtools nodesDB.txt not found: ${params.blob_db}"
 } else {
@@ -526,7 +531,9 @@ if (params.eggnog_db) {
 
 // Configure EukCC database
 eukcc_db = false
-if (params.eukcc_db) {
+if (mc_mode) {
+    eukcc_db = mc_binning.eukcc_db
+} else if (params.eukcc_db) {
     eukcc_db  = file(params.eukcc_db)
     if ( !eukcc_db.isDirectory() ) exit 1, "EukCC database directory not found: ${params.eukcc_db}"
 } else {
@@ -676,10 +683,13 @@ if (pasa_enabled) {
 
 summary = [:]
 
+    if (mc_mode) summary['Binning methods'] = mc_methods.join(', ')
     if (ass) {
         if (bulk_mode) summary['Bulk assembly mode'] = bulk_ass_mode
-        summary['Genome annotation'] = sag_auto_decontam ? "By SAG domain (AUGUSTUS or ${annotation_options.summary})" :
-            (euk ? 'AUGUSTUS' : annotation_options.summary)
+        if (!mc_mode || taxbin_enabled || euk) {
+            summary['Genome annotation'] = sag_auto_decontam ? "By SAG domain (AUGUSTUS or ${annotation_options.summary})" :
+                (euk ? 'AUGUSTUS' : annotation_options.summary)
+        }
     }
     if (mdmcleaner_db) summary['MDMcleaner database'] = mdmcleaner_db
     if (sag_auto_decontam) {
@@ -1083,7 +1093,7 @@ summary = [:]
     }
 
     contig_taxonomy = channel.empty()
-    if (BooleanParams.value(params, 'blastn') && params.nt_db) {
+    if (mc_mode ? taxbin_enabled : BooleanParams.value(params, 'blastn') && params.nt_db) {
         // BLASTN
         blastn = BLASTN(
             ctg1000,
@@ -1181,7 +1191,7 @@ summary = [:]
     kofam_enabled = BooleanParams.value(params, 'kofam') && params.kofam_profile && params.kofam_kolist
     prokka_for_split = channel.empty()
     kofam_for_split = channel.empty()
-    if (mc_mode && !annotation_options.pgap && annotation_options.fallback == 'prokka') {
+    if (taxbin_enabled && !annotation_options.pgap && annotation_options.fallback == 'prokka') {
         // Keep the assembly-level gene and KO assignments for TaxBin reports.
         assembly_prokka = PROKKA(ctg, annotation_options.proteins)
         prokka_for_split = assembly_prokka.map { result ->
@@ -1219,10 +1229,10 @@ summary = [:]
     }
 
     ch_multiqc_gtdb = channel.empty()
-    final_genomes = prokaryotic_ctg
-    if (mc_mode) {
+    final_genomes = mc_mode ? channel.empty() : prokaryotic_ctg
+    if (taxbin_enabled) {
         TAXBIN(ctg1000, contig_taxonomy, prokka_for_split, kofam_for_split,
-            params.split_bac_level, params.split_euk_level, params.eukcc_db ? eukcc_db : null)
+            params.split_bac_level, params.split_euk_level, eukcc_db)
         final_genomes = TAXBIN.out.genomes
         ch_multiqc_files = ch_multiqc_files.mix(TAXBIN.out.mqc)
         ch_published = ch_published.mix(TAXBIN.out.published)
@@ -1239,7 +1249,7 @@ summary = [:]
         ch_published = ch_published.mix(dcvbin.published)
     }
     if (taxvamb_enabled) {
-        METABULI_CONTIG_TAXONOMY(ctg1000, file(params.metabuli_db, type: 'dir', checkIfExists: true))
+        METABULI_CONTIG_TAXONOMY(ctg1000, mc_binning.metabuli_db)
         taxvamb_input = ctg1000.join(METABULI_CONTIG_TAXONOMY.out.taxonomy, failOnMismatch: true)
             .map { meta, assembly, taxonomy -> tuple(meta, assembly, taxonomy) }
         taxvamb = TAXVAMB_SEQUENCE(taxvamb_input)
@@ -1254,7 +1264,7 @@ summary = [:]
     }
 
     ch_annotation_taxa = channel.empty()
-    if (gtdb_enabled && (mc_mode || (annotation_options.pgap && gtdb.isDirectory()))) {
+    if (gtdb_enabled && (taxbin_enabled || (!mc_mode && annotation_options.pgap && gtdb.isDirectory()))) {
         ch_final_fastas = final_genomes.map { _meta, genome_fasta -> genome_fasta }.toList()
             .filter { fastas -> !fastas.isEmpty() }.map { fastas -> fastas.toSet() }
         gtdbtk = GTDBTK(ch_final_fastas, gtdb)
@@ -1286,7 +1296,7 @@ summary = [:]
             ch_published = ch_published.mix(eukcc.map { result -> [destination: 'eukcc', files: [result.out_put]] })
         }
     }
-    if (ass && !euk) {
+    if (ass && !euk && (!mc_mode || taxbin_enabled)) {
         ANNOTATE_PROKARYOTIC_GENOMES(final_genomes, ch_annotation_taxa.toList(), annotation_options)
         ch_published = ch_published.mix(ANNOTATE_PROKARYOTIC_GENOMES.out.published)
         faa = faa.mix(ANNOTATE_PROKARYOTIC_GENOMES.out.proteins)

@@ -321,12 +321,6 @@
                     "default": null,
                     "description": "SCGS mode: bulk for pure cultures, sc for single cells, or mc for multi-cell samples assembled and binned independently. Defaults to sc when no mode selector is supplied."
                 },
-                "split_euk": {
-                    "type": "boolean",
-                    "default": false,
-                    "hidden": true,
-                    "description": "Legacy option to require --eukcc_db at startup. TaxBin detects eukaryotic bins automatically in SCGS mc mode."
-                },
                 "graphbin": {
                     "type": "boolean",
                     "default": false,
@@ -489,7 +483,7 @@
                 },
                 "eukcc_db": {
                     "type": "string",
-                    "description": "Path of EukCC database."
+                    "description": "Path to the EukCC database for eukaryotic genome quality estimates, including TaxBin eukaryotic bins in SCGS mc mode."
                 },
                 "gtdb": {
                     "type": "string",
