@@ -77,8 +77,6 @@ contigs, the workflow retains fragments of at least 1,000 bp by default.
 Set `--fcs_adaptor_min_length` to change the cutoff. SCGS uses prokaryotic
 screening by default and eukaryotic screening with `--euk` or `--fungus`.
 Set `--fcs_adaptor_mode prok` or `--fcs_adaptor_mode euk` to override it.
-When GraphBin is enabled, it refines bins for the retained contigs that
-still match an original SPAdes graph path.
 
 ### SCGS modes
 
@@ -88,15 +86,26 @@ still match an original SPAdes graph path.
 | `--mode sc` (default) | Single-cell reads for single amplified genome (SAG) analysis. |
 | `--mode mc`           | Multi-cell reads for single-sample mini-metagenome analysis.  |
 
-In `mc` mode, SCGS assembles each sample independently and bins its contigs by
-taxonomy. Multiple samples can be supplied in one run. Keep assembly enabled
-and supply `--nt_db` and `--blob_db` with `--blastn` and `--blob` enabled
-(both are on by default). Add `--split_euk` and `--eukcc_db` to include
-eukaryotic binning.
+In `sc` mode, provide `--refs_fna` to run PASA or both `--fasta` and `--vcf`
+to run VG. ACDC uses `--acdc` and `--kraken1_db` with BlobTools taxonomy.
+`--graphbin` uses BlobTools assignments for cleaned contigs that retain their
+original SPAdes graph paths on assemblies without PASA scaffolding. MonoVar,
+copy-number variant calling and doublet detection are also specific to `sc`.
+
+In `mc` mode, SCGS assembles each sample independently. TaxBin groups
+contigs by their BlobTools taxonomy within each sample. Multiple samples
+can be supplied in one run. Keep assembly enabled and supply `--nt_db`
+and `--blob_db` with `--blastn` and `--blob` enabled.
+
+TaxBin records bacterial and archaeal bins as prokaryotic and sends them to
+CheckM. It sends eukaryotic bins to EukCC and requires `--eukcc_db` when
+such bins are found. The binning rank defaults to genus and can be set with
+`--split_bac_level` and `--split_euk_level`. See the [TaxBin outputs](output.md#taxbin).
 
 ```bash
 nextflow run . -profile base,docker --reads '*_R{1,2}.fastq.gz' \
-    --mode mc --nt_db /path/to/nt_db --blob_db /path/to/nodesDB.txt
+    --mode mc --nt_db /path/to/nt_db --blob_db /path/to/nodesDB.txt \
+    --eukcc_db /path/to/eukcc_db
 ```
 
 Use the [MINIMETA workflow](../MINIMETA.md) to assemble multiple input

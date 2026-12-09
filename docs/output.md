@@ -11,7 +11,23 @@ and processes data using the following steps:
 
 - [FastQC](#fastqc) - read quality control
 - [FCS-adaptor](#fcs-adaptor) - assembly adaptor and vector removal
+- [TaxBin](#taxbin) - taxonomic binning and per-bin quality in SCGS `mc` mode
 - [MultiQC](#multiqc) - aggregate report, describing results of the whole pipeline
+
+## TaxBin
+
+In SCGS `mc` mode, `taxbin/bins.tsv` contains one row per bin across all
+samples, including its domain, taxonomy, contig count, total bases, estimator,
+completeness and contamination. Bins without an estimate have blank quality
+values and the status `no_estimate`. Contigs with an unassigned binning rank or
+a superkingdom outside Bacteria, Archaea and Eukaryota are left unbinned.
+
+- `taxbin/samples/<sample>/` contains bin FASTAs, the sample manifest and
+  contig-to-bin assignments. The bin ID appears in both the manifest and the FASTA filename.
+- `taxbin/checkm/` and `taxbin/eukcc/` contain the original quality reports.
+- The TaxBin Quality table in MultiQC summarizes the estimates. Prokaryotic
+  bins with completeness ≥40% and contamination ≤10% feed the downstream
+  prokaryotic annotation and GTDB-Tk steps.
 
 ## Bulk species dominance
 
@@ -52,7 +68,7 @@ Analysis modules produce the MultiQC inputs alongside their analysis results.
 
 When the corresponding analyses run, the report includes FCS-adaptor screening,
 bulk species dominance, and genome annotation counts. SCGS also reports
-MDMcleaner removals and review categories, EukCC estimates, split bin quality,
+MDMcleaner removals and review categories, EukCC estimates, TaxBin quality,
 GraphBin assignments, and summaries of optional analyses. MINIMETA includes
 DAS Tool consensus bin sizes, post-binning reassembly statistics, and the
 dimensions of its contig feature matrix.

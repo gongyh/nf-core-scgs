@@ -23,6 +23,7 @@ process EUKCC {
     """
     cat $contig | sed 's/_length.*\$//g' > ${prefix}_clean.fasta
     eukcc single --out $prefix --db $db --threads ${task.cpus} ${prefix}_clean.fasta || echo "Ignore minor errors of eukcc!"
+    mkdir -p "${prefix}"
 
     ${MultiqcTable.header('scgs_eukcc', 'EukCC Genome Quality', 'Sample\tCompleteness (%)\tContamination (%)')}
     if [ -f "${prefix}/eukcc.tsv" ]; then

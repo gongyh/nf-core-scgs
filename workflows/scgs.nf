@@ -17,7 +17,7 @@ def helpMessage() {
     --genomes <map>               Configured iGenomes reference map (normally set in a config)
     --fasta <path>                Reference genome FASTA
     --gff <path>                  Reference genome GFF annotation
-    --vcf <path>                  VCF used to construct a variation graph with --fasta
+    --vcf <path>                  VCF used with --fasta to construct a variation graph in sc mode
     --euk                         Analyse a eukaryotic genome
     --fungus                      Analyse a fungal genome
     --genus <name>                Supply genus context to CheckM
@@ -42,22 +42,21 @@ def helpMessage() {
     --fcs_gx_db <path>             FCS-GX database directory containing all.gxi
     --fcs_gx_taxids <path>         TSV with sample and taxid columns for assemblies screened by FCS-GX
     --no_normalize                Skip read normalization before assembly
-    --pasa                        Enable PASA scaffolding
-    --refs_fna <path>             Scaffold FASTA files or a PanTA database directory
+    --pasa                        PASA scaffolding option for sc mode
+    --refs_fna <path>             Enable PASA in sc mode with reference FASTAs or a PanTA database
     --allow_multi_align           Retain secondary and unmapped remapping alignments
     --saveAlignedIntermediates    Publish intermediate alignment BAM files
     --saturation                  Run sequencing saturation analysis
 
     Variant and genome analyses:
-    --snv                         Call single-nucleotide variants with MonoVar
-    --cnv                         Call copy-number variants
-    --doubletd                    Detect doublets after MonoVar calling
+    --snv                         Call single-nucleotide variants with MonoVar in sc mode
+    --cnv                         Call copy-number variants in sc mode
+    --doubletd                    Detect doublets after MonoVar calling in sc mode
     --genomad                     Run geNomad analysis
     --checkm2                     Run CheckM2 when --checkm2_db is available
-    --split_euk                   Enable eukaryotic binning in mc mode (requires --eukcc_db)
-    --split_bac_level <level>     Bacterial taxonomic level in mc mode (default: genus)
-    --split_euk_level <level>     Eukaryotic taxonomic level for --split_euk (default: genus)
-    --graphbin                    Run GraphBin when splitting de novo assemblies
+    --split_bac_level <level>     TaxBin prokaryotic taxonomic level in mc mode (default: genus)
+    --split_euk_level <level>     TaxBin eukaryotic taxonomic level in mc mode (default: genus)
+    --graphbin                    Refine BlobTools assignments on de novo assemblies in sc mode
     --gtdbtk                      Run GTDB-Tk when --gtdb is available
     --pangenome                   Enable pangenome analysis
     --mgpg_db <path>              Microbiome graph pangenome database
@@ -70,7 +69,7 @@ def helpMessage() {
     --kraken                      Run Kraken2 when --kraken2_db is available
     --blastn                      Run BLAST annotation when --nt_db is available
     --blob                        Run BlobTools when --blob_db is available
-    --acdc                        Run ACDC when --kraken1_db is available
+    --acdc                        Run ACDC in sc mode when --kraken1_db is available
     --eggnog                      Run EggNOG annotation when --eggnog_db is available
     --kofam                       Run KOfam annotation when profile and KO-list files are available
     --acquired                    Call acquired antimicrobial-resistance genes
@@ -98,7 +97,7 @@ def helpMessage() {
     --pgap_organisms <tsv>        Per-bin PGAP organism names (id and organism columns)
     --prokka_proteins <path>      Trusted protein FASTA for Prokka or Bakta
     --bakta_db <path>             Bakta database directory
-    --eukcc_db <path>             EukCC database
+    --eukcc_db <path>             EukCC database (required when TaxBin detects eukaryotic bins)
     --gtdb <path>                 GTDB database
     --bulk_abundance <path>       Optional Sylph bulk relative-abundance TSV (requires mc mode and GTDB-Tk)
     --bulk_top_n <int>            Maximum rank for bulk dominance (default: 10)
@@ -236,9 +235,8 @@ include { EUKCC                 } from '../modules/local/eukcc'
 include { EGGNOG                } from '../modules/local/eggnog'
 include { KOFAMSCAN; KOFAMSCAN as KOFAMSCAN_FOR_SPLIT } from '../modules/local/kofamscan'
 include { STARAMR               } from '../modules/local/staramr'
-include { SPLIT_CHECKM          } from '../modules/local/split_checkm'
-include { SPLIT_CHECKM_EUKCC    } from '../modules/local/split_checkm_eukcc'
 include { GRAPHBIN              } from '../modules/local/graphbin'
+include { TAXBIN_ASSIGN as GRAPHBIN_SEEDS } from '../modules/local/taxbin_assign'
 include { OUTPUT_DOCUMENTATION  } from '../modules/local/output_documentation'
 include { GET_SOFTWARE_VERSIONS } from '../modules/local/get_software_versions/main'
 
@@ -248,6 +246,7 @@ include { RAGTAG                } from '../modules/local/ragtag'
 
 /** subworkflow */
 include { VG                    } from '../subworkflows/local/vg'
+include { TAXBIN                } from '../subworkflows/local/taxbin'
 
 workflow SCGS {
     main:
@@ -315,7 +314,11 @@ if (!(scgs_mode in ['bulk', 'sc', 'mc'])) {
     exit 1, "--mode must be bulk, sc, or mc (got: ${scgs_mode})"
 }
 bulk_mode = scgs_mode == 'bulk'
+sc_mode = scgs_mode == 'sc'
 mc_mode = scgs_mode == 'mc'
+pasa_enabled = sc_mode && ass && params.refs_fna
+vg_enabled = sc_mode && params.fasta && params.vcf
+acdc_enabled = sc_mode && BooleanParams.value(params, 'acdc') && params.kraken1_db
 bulk_ass_mode = params.bulk_ass_mode
 if (!(bulk_ass_mode in ['isolate', 'careful', 'meta'])) {
     exit 1, "--bulk_ass_mode must be isolate, careful, or meta (got: ${bulk_ass_mode})"
@@ -357,9 +360,9 @@ if (params.gff) {
 }
 
 graph_vcf = false
-if (params.vcf) {
+if (vg_enabled) {
     graph_vcf = file(params.vcf)
-    if ( !graph_vcf.exists()) exit 1, "VCF file to construct graph not found: ${params.graph_vcf}"
+    if ( !graph_vcf.exists()) exit 1, "VCF file to construct graph not found: ${params.vcf}"
 } else {
     graph_vcf = file("/dev/null")
 }
@@ -467,7 +470,7 @@ if (params.uniprot_taxids) {
 
 // Configurable kraken database
 kraken1_db = false
-if (params.kraken1_db) {
+if (acdc_enabled) {
     kraken1_db = file(params.kraken1_db)
     if( !kraken1_db.exists() ) exit 1, "Kraken v1 database not found: ${params.kraken1_db}"
 } else {
@@ -511,7 +514,7 @@ if (params.eggnog_db) {
 eukcc_db = false
 if (params.eukcc_db) {
     eukcc_db  = file(params.eukcc_db)
-    if ( !eukcc_db.exists() ) exit 1, "EukCC database not found: ${params.eukcc_db}"
+    if ( !eukcc_db.isDirectory() ) exit 1, "EukCC database directory not found: ${params.eukcc_db}"
 } else {
     eukcc_db = channel.empty()
 }
@@ -646,18 +649,15 @@ if(params.readPaths){
     }
 }
 
-if (params.refs_fna) {
-    def rfna = file(params.refs_fna, checkIfExists: true)
-    if (rfna.size()==1 && rfna.isDirectory()) {
-        panta_db = rfna
-        refs_fna = channel.empty()
+refs_fna = []
+panta_db = channel.empty()
+if (pasa_enabled) {
+    def references = file(params.refs_fna, checkIfExists: true)
+    if (references instanceof Path && references.isDirectory()) {
+        panta_db = references
     } else {
-        refs_fna = rfna
-        panta_db = channel.empty()
+        refs_fna = references instanceof List ? references : [references]
     }
-} else {
-    refs_fna = channel.empty()
-    panta_db = channel.empty()
 }
 
 summary = [:]
@@ -791,7 +791,7 @@ summary = [:]
     }
 
     // VG
-    if ( params.fasta && params.vcf ) {
+    if (vg_enabled) {
         vg = VG (
             fasta,
             trimmed_reads,
@@ -833,14 +833,12 @@ summary = [:]
             ch_published = ch_published.mix(QUALIMAP_BAMQC.out.results.map { result -> [destination: 'qualimap_bamqc', files: result] })
             ch_published = ch_published.mix(QUALIMAP_BAMQC.out.versions.map { result -> [destination: 'qualimap_bamqc', files: result] })
         }
-        if (BooleanParams.value(params, 'snv')) {
+        if (sc_mode && BooleanParams.value(params, 'snv')) {
             ch_indelrealign_input = quast_bam.map { meta, bam -> tuple(meta, bam, fasta) }
             indelrealign = INDELREALIGN(ch_indelrealign_input)
             ch_indelrealign_bam = indelrealign.map { result -> tuple(result.meta, result.bam) }
             ch_indelrealign_bai = indelrealign.map { result -> tuple(result.meta, result.bai) }
             ch_published = ch_published.mix(indelrealign.map { result -> [destination: 'gatk', files: result] })
-        }
-        if (!bulk_mode && BooleanParams.value(params, 'snv')) {
             monovar = MONOVAR(
                 ch_indelrealign_bam.collect { entry -> entry[1] },
                 ch_indelrealign_bai.collect { entry -> entry[1] },
@@ -854,7 +852,7 @@ summary = [:]
                 ch_published = ch_published.mix(doubletd.map { result -> [destination: 'doubletd', files: result] })
             }
         }
-        if (!bulk_mode && BooleanParams.value(params, 'cnv') && !single_end) {
+        if (sc_mode && BooleanParams.value(params, 'cnv') && !single_end) {
             aneufinder = ANEUFINDER(
                 quast_bam.collect { entry -> entry[1] },
                 quast_bai.collect { entry -> entry[1] }
@@ -904,9 +902,9 @@ summary = [:]
             [destination: "fcs_adaptor/${result.meta.id}/spades", files: result]
         })
 
-        if (params.refs_fna) {
-            if (refs_fna.size()>1) {
-                panta = PANTA(refs_fna.collect())
+        if (pasa_enabled) {
+            if (refs_fna) {
+                panta = PANTA(channel.fromList(refs_fna).collect())
                 panta_db = panta.map { result -> result.db }
                 ch_published = ch_published.mix(panta.map { result -> [destination: 'pasa', files: result] })
             }
@@ -935,7 +933,7 @@ summary = [:]
                 ctg1000, ctg,
                 mdmcleaner_enabled, mdmcleaner_db,
                 fcs_gx_enabled, fcs_gx_db, fcs_gx_taxids,
-                params.refs_fna ? true : false
+                pasa_enabled
             )
             ctg1000 = SAG_DECONTAMINATION.out.full
             ctg = SAG_DECONTAMINATION.out.compact
@@ -944,7 +942,7 @@ summary = [:]
             ch_multiqc_files = ch_multiqc_files.mix(SAG_DECONTAMINATION.out.mqc)
             ch_published = ch_published.mix(SAG_DECONTAMINATION.out.published)
         } else if (mdmcleaner_enabled) {
-            mdmcleaner = MDMCLEANER(ctg1000, mdmcleaner_db, params.refs_fna ? true : false)
+            mdmcleaner = MDMCLEANER(ctg1000, mdmcleaner_db, pasa_enabled)
             ctg1000 = mdmcleaner.map { result -> tuple(result.meta, result.cleaned_assembly) }
             ctg = mdmcleaner.map { result -> tuple(result.meta, result.compact_assembly) }
             ch_multiqc_files = ch_multiqc_files.mix(mdmcleaner.map { result -> result.mqc })
@@ -957,7 +955,7 @@ summary = [:]
                 if (!taxid) error "Bulk sample ${meta.id} requires a target TaxID in --fcs_gx_taxids"
                 tuple(meta, assembly, taxid)
             }
-            fcs_gx = FCSGX(gx_input, fcs_gx_db, params.refs_fna ? true : false)
+            fcs_gx = FCSGX(gx_input, fcs_gx_db, pasa_enabled)
             ctg1000 = fcs_gx.map { result -> tuple(result.meta, result.cleaned_assembly) }
             ctg = fcs_gx.map { result -> tuple(result.meta, result.compact_assembly) }
             ch_multiqc_files = ch_multiqc_files.mix(fcs_gx.map { result -> result.mqc })
@@ -998,7 +996,7 @@ summary = [:]
     ch_multiqc_quast = channel.empty()
     ch_multiqc_quast_spades = channel.empty()
     if (denovo == false) {
-        if (params.refs_fna) { // hybrid assembly, add quast for spades
+        if (pasa_enabled) { // hybrid assembly, add quast for spades
             ch_ctgd_bam_bai = ctg_denovo.join(quast_bam).join(quast_bai).collect(flat: false)
             quast_ref0 = QUAST_REF0(
                 fasta,
@@ -1027,7 +1025,7 @@ summary = [:]
         ch_multiqc_quast = quast_ref.map { result -> result.tsv }
         ch_published = ch_published.mix(quast_ref.map { result -> [destination: 'quast', files: result] })
     } else {
-        if (params.refs_fna) { // hybrid assembly, add quast for spades
+        if (pasa_enabled) { // hybrid assembly, add quast for spades
             quast_denovo0 = QUAST_DENOVO0(
                 ctg_denovo.collect { entry -> entry[1] },
                 euk,
@@ -1049,7 +1047,7 @@ summary = [:]
 
     // CHECKM_LINEAGEWF
     ch_multiqc_checkm = channel.empty()
-    if (!euk) {
+    if (!euk && !mc_mode) {
         checkm_lineagewf = CHECKM_LINEAGEWF(
             prokaryotic_ctg.collect { entry -> entry[1] },
             params.genus ? true : false
@@ -1070,7 +1068,7 @@ summary = [:]
         ch_published = ch_published.mix(checkm2.map { result -> [destination: 'CheckM2', files: result] })
     }
 
-    tax_split = channel.empty()
+    contig_taxonomy = channel.empty()
     if (BooleanParams.value(params, 'blastn') && params.nt_db) {
         // BLASTN
         blastn = BLASTN(
@@ -1090,18 +1088,16 @@ summary = [:]
         )
         ch_published = ch_published.mix(diamond_blastx.map { result -> [destination: 'blob', files: result] })
         acdc_contigs = channel.empty()
-        acdc_tax = channel.empty()
 
         // BLOBTOOLS
         if (BooleanParams.value(params, 'blob') && params.blob_db) {
-            if (BooleanParams.value(params, 'no_normalize') && !params.refs_fna) {
+            if (BooleanParams.value(params, 'no_normalize') && !pasa_enabled) {
                 ch_blob_input = diamond_blastx.map { result ->
                     tuple(result.meta, result.contigs, result.nt, result.uniprot, result.has_uniprot)
                 }
                 blobtools = BLOBTOOLS(ch_blob_input, blob_db)
                 acdc_contigs = blobtools.map { result -> tuple(result.meta, result.contigs) }
-                acdc_tax = blobtools.map { result -> tuple(result.meta, result.tax) }
-                tax_split = blobtools.map { result -> tuple(result.meta, result.tax_split) }
+                contig_taxonomy = blobtools.map { result -> tuple(result.meta, result.tax) }
                 ch_multiqc_files = ch_multiqc_files.mix(blobtools.map { result -> result.mqc })
                 ch_published = ch_published.mix(blobtools.map { result -> [destination: 'blob', files: [result.tax, result.contigs, result.tax_split]] })
             } else {
@@ -1115,20 +1111,34 @@ summary = [:]
                     .join(remap.map { result -> tuple(result.meta, result.bam, result.bai) })
                 reblobtools = REBLOBTOOLS(ch_reblob_input, blob_db)
                 acdc_contigs = reblobtools.map { result -> tuple(result.meta, result.contigs) }
-                acdc_tax = reblobtools.map { result -> tuple(result.meta, result.tax) }
-                tax_split = reblobtools.map { result -> tuple(result.meta, result.tax_split) }
+                contig_taxonomy = reblobtools.map { result -> tuple(result.meta, result.tax) }
                 ch_multiqc_files = ch_multiqc_files.mix(reblobtools.map { result -> result.mqc })
                 ch_published = ch_published.mix(reblobtools.map { result -> [destination: 'reblob', files: [result.tax, result.contigs, result.tax_split]] })
             }
 
-            if (BooleanParams.value(params, 'acdc') && params.kraken1_db) {
+            if (acdc_enabled) {
                 acdc = ACDC(
                     acdc_contigs,
-                    acdc_tax,
+                    contig_taxonomy,
                     kraken1_db
                 )
                 ch_multiqc_files = ch_multiqc_files.mix(acdc.map { result -> result.mqc })
                 ch_published = ch_published.mix(acdc.map { result -> [destination: 'acdc', files: [result.out_put]] })
+            }
+
+            if (sc_mode && ass && !pasa_enabled && BooleanParams.value(params, 'graphbin')) {
+                graphbin_input = ctg1000.join(contig_taxonomy, failOnMismatch: true)
+                    .map { meta, assembly, taxonomy -> tuple(meta, assembly, taxonomy, [], []) }
+                seeds = GRAPHBIN_SEEDS(graphbin_input, params.split_bac_level, params.split_euk_level)
+                graphbin = GRAPHBIN(
+                    contig.collect { entry -> entry[1] },
+                    contig_path.collect { entry -> entry[1] },
+                    contig_graph.collect { entry -> entry[1] },
+                    ctg1000.collect { entry -> entry[1] },
+                    seeds.collect { result -> result.assignments }
+                )
+                ch_multiqc_files = ch_multiqc_files.mix(graphbin.map { result -> result.mqc })
+                ch_published = ch_published.mix(graphbin.map { result -> [destination: 'graphbin', files: result] })
             }
         }
     }
@@ -1158,15 +1168,20 @@ summary = [:]
     prokka_for_split = channel.empty()
     kofam_for_split = channel.empty()
     if (mc_mode && !annotation_options.pgap && annotation_options.fallback == 'prokka') {
-        // Keep the assembly-level gene and KO lists used by the split reports.
+        // Keep the assembly-level gene and KO assignments for TaxBin reports.
         assembly_prokka = PROKKA(ctg, annotation_options.proteins)
-        prokka_for_split = assembly_prokka.map { result -> result.prokka_for_split }
+        prokka_for_split = assembly_prokka.map { result ->
+            def directory = result.prokka_for_split
+            tuple(result.meta, directory.resolve("${directory.name}.gff"))
+        }
         if (kofam_enabled) {
             assembly_kofam = KOFAMSCAN_FOR_SPLIT(
                 assembly_prokka.map { result -> tuple(result.meta, result.faa) },
                 kofam_profile, kofam_kolist
             )
-            kofam_for_split = assembly_kofam.flatMap { result -> result.txt }
+            kofam_for_split = assembly_kofam.map { result ->
+                tuple(result.meta, result.txt.find { report -> report.name.endsWith('_KOs_mapper.txt') })
+            }
         }
     }
 
@@ -1190,55 +1205,16 @@ summary = [:]
     }
 
     ch_multiqc_gtdb = channel.empty()
-    split_fa = channel.empty()
+    final_genomes = prokaryotic_ctg
     if (mc_mode) {
-        if (split_euk) {
-            split_checkm_eukcc = SPLIT_CHECKM_EUKCC(
-                ctg1000.collect { entry -> entry[1] },
-                tax_split.collect { entry -> entry[1] },
-                prokka_for_split.collect().ifEmpty([]),
-                kofam_for_split.collect().ifEmpty([]),
-                eukcc_db,
-                params.split_bac_level,
-                params.split_euk_level
-            )
-            split_fa = split_checkm_eukcc.map { result -> result.fa }
-            bin_csv = split_checkm_eukcc.map { result -> result.csv }
-            ch_multiqc_files = ch_multiqc_files.mix(split_checkm_eukcc.map { result -> result.mqc })
-            ch_multiqc_files = ch_multiqc_files.mix(split_checkm_eukcc.map { result -> result.eukcc_mqc })
-            ch_published = ch_published.mix(split_checkm_eukcc.map { result -> [destination: '.', files: result] })
-        } else {
-            split_checkm = SPLIT_CHECKM(
-                ctg1000.collect { entry -> entry[1] },
-                tax_split.collect { entry -> entry[1] },
-                prokka_for_split.collect().ifEmpty([]),
-                kofam_for_split.collect().ifEmpty([]),
-                params.split_bac_level,
-                params.split_euk_level
-            )
-            split_fa = split_checkm.map { result -> result.fa }
-            bin_csv = split_checkm.map { result -> result.csv }
-            ch_multiqc_files = ch_multiqc_files.mix(split_checkm.map { result -> result.mqc })
-            ch_published = ch_published.mix(split_checkm.map { result -> [destination: '.', files: result] })
-        }
-
-        if (ass && BooleanParams.value(params, 'graphbin') && !params.refs_fna) {
-            graphbin = GRAPHBIN(
-                contig.collect { entry -> entry[1] },
-                contig_path.collect { entry -> entry[1] },
-                contig_graph.collect { entry -> entry[1] },
-                ctg1000.collect { entry -> entry[1] },
-                bin_csv
-            )
-            ch_multiqc_files = ch_multiqc_files.mix(graphbin.map { result -> result.mqc })
-            ch_published = ch_published.mix(graphbin.map { result -> [destination: 'graphbin', files: result] })
-        }
+        TAXBIN(ctg1000, contig_taxonomy, prokka_for_split, kofam_for_split,
+            params.split_bac_level, params.split_euk_level, params.eukcc_db ? eukcc_db : null)
+        final_genomes = TAXBIN.out.genomes
+        ch_multiqc_files = ch_multiqc_files.mix(TAXBIN.out.mqc)
+        ch_published = ch_published.mix(TAXBIN.out.published)
 
     }
 
-    final_genomes = mc_mode ? split_fa.flatMap { bins -> bins }.map { bin ->
-        tuple([id: bin.baseName], bin)
-    } : prokaryotic_ctg
     ch_annotation_taxa = channel.empty()
     if (gtdb_enabled && (mc_mode || (annotation_options.pgap && gtdb.isDirectory()))) {
         ch_final_fastas = final_genomes.map { _meta, genome_fasta -> genome_fasta }.toList()
@@ -1266,9 +1242,11 @@ summary = [:]
         ch_multiqc_files = ch_multiqc_files.mix(augustus.map { result -> result.mqc })
         ch_published = ch_published.mix(augustus.map { result -> [destination: 'augustus', files: [result.faa, result.out_put]] })
         faa = augustus.map { result -> tuple(result.meta, result.faa) }
-        eukcc = EUKCC(eukaryotic_ctg, eukcc_db)
-        ch_multiqc_files = ch_multiqc_files.mix(eukcc.map { result -> result.mqc })
-        ch_published = ch_published.mix(eukcc.map { result -> [destination: 'eukcc', files: [result.out_put]] })
+        if (!mc_mode) {
+            eukcc = EUKCC(eukaryotic_ctg, eukcc_db)
+            ch_multiqc_files = ch_multiqc_files.mix(eukcc.map { result -> result.mqc })
+            ch_published = ch_published.mix(eukcc.map { result -> [destination: 'eukcc', files: [result.out_put]] })
+        }
     }
     if (ass && !euk) {
         ANNOTATE_PROKARYOTIC_GENOMES(final_genomes, ch_annotation_taxa.toList(), annotation_options)

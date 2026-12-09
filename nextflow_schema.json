@@ -202,11 +202,11 @@
                 "pasa": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Whether to perform scaffolding using PASA?"
+                    "description": "PASA scaffolding option for SCGS sc mode. Supply --refs_fna to activate scaffolding."
                 },
                 "refs_fna": {
                     "type": "string",
-                    "description": "Genomes for scaffolding (*.fna *.fna.gz) or PanTA database (dir)."
+                    "description": "Reference FASTAs or PanTA database directory for PASA scaffolding in SCGS sc mode."
                 },
                 "notrim": {
                     "type": "boolean",
@@ -236,7 +236,7 @@
                 "vcf": {
                     "type": "string",
                     "default": null,
-                    "description": "VCF file for graph pan genome construction."
+                    "description": "VCF file used with --fasta for VG in SCGS sc mode."
                 },
                 "graph_vcf": {
                     "type": "string",
@@ -256,7 +256,7 @@
                 "acdc": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Enable acdc."
+                    "description": "Run ACDC in SCGS sc mode when --kraken1_db is available."
                 },
                 "acquired": {
                     "type": "boolean",
@@ -324,12 +324,13 @@
                 "split_euk": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Enable eukaryotic binning in SCGS mc mode. Requires --eukcc_db."
+                    "hidden": true,
+                    "description": "Legacy option to require --eukcc_db at startup. TaxBin detects eukaryotic bins automatically in SCGS mc mode."
                 },
                 "graphbin": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Enable graphbin to bin."
+                    "description": "Run GraphBin on de novo assemblies with BlobTools taxonomy in SCGS sc mode."
                 },
                 "euk": {
                     "type": "boolean",
@@ -344,12 +345,12 @@
                 "snv": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Call SNV using MonoVar?"
+                    "description": "Call single-nucleotide variants with MonoVar in SCGS sc mode."
                 },
                 "cnv": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Call CNV?"
+                    "description": "Call copy-number variants in SCGS sc mode."
                 },
                 "saturation": {
                     "type": "boolean",
@@ -359,7 +360,7 @@
                 "doubletd": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Detect doublet?"
+                    "description": "Detect doublets after MonoVar in SCGS sc mode."
                 },
                 "bbmap": {
                     "type": "boolean",
@@ -403,11 +404,11 @@
                 },
                 "split_bac_level": {
                     "type": "string",
-                    "description": "Which level to split prokarytic contigs?"
+                    "description": "Taxonomic rank for prokaryotic TaxBin bins in SCGS mc mode."
                 },
                 "split_euk_level": {
                     "type": "string",
-                    "description": "Which level to split eukarytic contigs?"
+                    "description": "Taxonomic rank for eukaryotic TaxBin bins in SCGS mc mode."
                 },
                 "genomad_db": {
                     "type": "string",
