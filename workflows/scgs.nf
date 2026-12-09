@@ -11,7 +11,7 @@ def helpMessage() {
     --readPaths <list>            Structured sample/read list supplied in a Nextflow config
     --single_end                  Treat input reads as single-end
     --mode <bulk|sc|mc>           Select pure-culture bulk, single-cell (default), or multi-cell mini-meta
-                                    mc requires resources for at least one of TaxBin, DCVBin, or TaxVAMB
+                                  mc requires at least one available binning method
 
     Reference options:
     --genome <name>               Configured iGenomes reference name
@@ -57,6 +57,7 @@ def helpMessage() {
     --checkm2                     Run CheckM2 when --checkm2_db is available
     --DNABERTS_dir <path>         Enable per-sample DCVBin in mc mode using sequence features
     --metabuli_db <path>          Enable per-sample TaxVAMB in mc mode using sequence and taxonomy
+    --quickbin                    Enable per-sample QuickBin in mc mode using flat mode
     --split_bac_level <level>     TaxBin prokaryotic taxonomic level in mc mode (default: genus)
     --split_euk_level <level>     TaxBin eukaryotic taxonomic level in mc mode (default: genus)
     --graphbin                    Refine BlobTools assignments on de novo assemblies in sc mode
@@ -253,6 +254,7 @@ include { TAXBIN                } from '../subworkflows/local/taxbin'
 include { DCVBIN                } from '../subworkflows/local/dcvbin'
 include { FILTER_CONTIGS        } from '../modules/local/filter_contigs'
 include { TAXVAMB_SEQUENCE     } from '../modules/local/taxvamb_sequence'
+include { QUICKBIN             } from '../modules/local/quickbin'
 include { METABULI_CONTIG_TAXONOMY } from '../subworkflows/local/metabuli_contig_taxonomy'
 
 workflow SCGS {
@@ -336,14 +338,15 @@ mc_methods = []
 if (mc_mode) {
     if (!ass) exit 1, '--mode mc requires --ass true for per-sample assembly and binning'
     mc_binning = McBinningParams.resolve(params)
-    mc_methods = mc_binning.issues.findAll { _method, issues -> issues.isEmpty() }.keySet()
+    mc_methods = mc_binning.issues.findAll { _method, issues -> issues.isEmpty() }.keySet().toList()
+    if (BooleanParams.value(params, 'quickbin')) mc_methods << 'QuickBin'
     if (bulk_species_options && !('TaxBin' in mc_methods)) {
         exit 1, "SCGS --bulk_abundance requires TaxBin with contig taxonomy (${mc_binning.issues.TaxBin.join(', ')})."
     }
     def unavailable = mc_binning.issues.findAll { _method, issues -> issues }
         .collect { method, issues -> "${method} unavailable (${issues.join(', ')})" }
     if (!mc_methods) {
-        exit 1, "--mode mc requires at least one available binning method.\n${unavailable.join('\n')}"
+        exit 1, "--mode mc requires at least one available binning method.\n${unavailable.join('\n')}\nQuickBin disabled (enable --quickbin)"
     }
     unavailable.each { log.warn(it) }
     if ('TaxBin' in mc_methods && mc_binning.eukcc_issue) {
@@ -353,6 +356,7 @@ if (mc_mode) {
 taxbin_enabled = 'TaxBin' in mc_methods
 dcvbin_enabled = 'DCVBin' in mc_methods
 taxvamb_enabled = 'TaxVAMB' in mc_methods
+quickbin_enabled = 'QuickBin' in mc_methods
 bulk_abundance = bulk_species_options ? file(params.bulk_abundance, glob: false, checkIfExists: true) : null
 if (bulk_abundance && !bulk_abundance.isFile()) exit 1, '--bulk_abundance must be a TSV file'
 
@@ -1261,6 +1265,14 @@ summary = [:]
             METABULI_CONTIG_TAXONOMY.out.published,
             taxvamb.map { result -> [destination: 'binning/taxvamb', files: [result.results]] }
         )
+    }
+
+    if (quickbin_enabled) {
+        quickbin = QUICKBIN(ctg1000)
+        ch_multiqc_files = ch_multiqc_files.mix(quickbin.map { result -> result.mqc_tsv })
+        ch_published = ch_published.mix(quickbin.map { result ->
+            [destination: "binning/quickbin/${result.meta.id}", files: [result.bins, result.assignments, result.mqc_tsv]]
+        })
     }
 
     ch_annotation_taxa = channel.empty()

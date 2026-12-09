@@ -14,6 +14,7 @@ and processes data using the following steps:
 - [TaxBin](#taxbin) - taxonomic binning and per-bin quality in SCGS `mc` mode
 - [TaxVAMB](#taxvamb) - optional binning using sequence and taxonomy in SCGS `mc` mode
 - [DCVBin](#dcvbin) - optional sequence-based binning in SCGS `mc` mode
+- [QuickBin](#quickbin) - optional flat-mode binning in SCGS `mc` mode
 - [MultiQC](#multiqc) - aggregate report, describing results of the whole pipeline
 
 ## TaxBin
@@ -47,6 +48,14 @@ and contig-to-bin assignments under `dcvbin/<sample>/`. DCVBin and TaxBin
 publish separate bin sets. The DCVBin table in MultiQC reports each sample's
 bin and assigned-contig counts. Samples without contigs at least 2,000 bp
 are skipped by DCVBin.
+
+## QuickBin
+
+With `--mode mc --quickbin`, SCGS writes each sample's results under
+`binning/quickbin/<sample>/`. The `bins/` directory contains the bin FASTAs,
+and `scaffolds2bin.tsv` maps each binned contig ID to its bin ID. The
+QuickBin Binning table in MultiQC reports bin and binned-contig counts
+for each sample, including samples with zero bins.
 
 ## Bulk species dominance
 

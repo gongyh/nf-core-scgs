@@ -100,6 +100,7 @@ nextflow_workflow {
             assert workflow.stdout.any { it.contains('TaxBin unavailable') && it.contains('--nt_db must contain') && it.contains('--blob_db') }
             assert workflow.stdout.any { it.contains('DCVBin unavailable') && it.contains('--DNABERTS_dir') }
             assert workflow.stdout.any { it.contains('TaxVAMB unavailable') && it.contains('--metabuli_db') }
+            assert workflow.stdout.any { it.contains('QuickBin disabled (enable --quickbin)') }
         }
     }
 

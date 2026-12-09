@@ -97,11 +97,12 @@ can be supplied in one run. Keep assembly enabled and configure at least one
 binning method. SCGS runs every available method, logs missing or invalid
 resources for skipped methods, and stops at startup if none are available.
 
-| Method  | Required resources                                             |
-| ------- | -------------------------------------------------------------- |
-| TaxBin  | `--nt_db` and `--blob_db` with `--blastn` and `--blob` enabled |
-| DCVBin  | `--DNABERTS_dir`                                               |
-| TaxVAMB | `--metabuli_db`                                                |
+| Method   | How to enable                                                         |
+| -------- | --------------------------------------------------------------------- |
+| TaxBin   | Supply `--nt_db` and `--blob_db` with `--blastn` and `--blob` enabled |
+| DCVBin   | Supply `--DNABERTS_dir`                                               |
+| TaxVAMB  | Supply `--metabuli_db`                                                |
+| QuickBin | Set `--quickbin`                                                      |
 
 TaxBin groups contigs by BlobTools taxonomy and estimates prokaryotic bin
 quality with CheckM. Supply `--eukcc_db` to estimate eukaryotic bin quality
@@ -135,6 +136,18 @@ DCVBin fuses DNABERT-S embeddings and tetranucleotide frequencies in a VAE
 and uses marker genes to guide clustering. SCGS uses sequence features only.
 The `gpu` profile enables GPU acceleration where available. See the
 [database setup](configuration/databases.md) and [DCVBin outputs](output.md#dcvbin).
+
+#### QuickBin in mc mode
+
+Set `--quickbin` to run QuickBin independently on each sample's cleaned
+assembly in `flat` mode. The assembly FASTA is the only input to QuickBin.
+QuickBin can satisfy the `mc` binning requirement on its own.
+[QuickBin documentation](https://bbmap.org/tools/quickbin) · [QuickBin outputs](output.md#quickbin)
+
+```bash
+nextflow run . -profile base,docker --reads '*_R{1,2}.fastq.gz' \
+    --mode mc --quickbin
+```
 
 #### Bulk assembly
 

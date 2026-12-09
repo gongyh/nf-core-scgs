@@ -326,6 +326,11 @@
                     "default": false,
                     "description": "Run GraphBin on de novo assemblies with BlobTools taxonomy in SCGS sc mode."
                 },
+                "quickbin": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Run QuickBin in flat mode on each cleaned assembly in SCGS mc mode."
+                },
                 "euk": {
                     "type": "boolean",
                     "default": false,
