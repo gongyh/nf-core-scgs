@@ -79,6 +79,10 @@ workflow NFCORE_PREPARE_DATABASES {
 workflow {
     main:
     BooleanParams.validate(params)
+    if ((BooleanParams.value(params, 'sag_auto_decontam') || BooleanParams.value(params, 'fcs_gx')) &&
+        (BooleanParams.value(params, 'minimeta') || BooleanParams.value(params, 'prepare_databases'))) {
+        exit 1, '--sag_auto_decontam and --fcs_gx are available in SCGS assembly mode'
+    }
     if (BooleanParams.value(params, 'mdmcleaner') &&
         (BooleanParams.value(params, 'minimeta') || BooleanParams.value(params, 'prepare_databases'))) {
         exit 1, '--mdmcleaner is available in SCGS prokaryotic SAG assembly mode'

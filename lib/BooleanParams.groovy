@@ -9,7 +9,8 @@ class BooleanParams {
         'doubletd', 'bbmap', 'kraken', 'genomad', 'checkm2', 'blastn',
         'blob', 'acdc', 'pangenome', 'completeness', 'tree', 'eggnog',
         'kofam', 'acquired', 'point', 'split', 'split_euk', 'graphbin',
-        'gtdbtk', 'pasa', 'run_cooccurrence_checkm', 'nanopore', 'remap', 'mdmcleaner'
+        'gtdbtk', 'pasa', 'run_cooccurrence_checkm', 'nanopore', 'remap', 'mdmcleaner',
+        'sag_auto_decontam', 'fcs_gx'
     ].asImmutable()
 
     static boolean value(Map params, String name) {

@@ -80,7 +80,55 @@ Set `--fcs_adaptor_mode prok` or `--fcs_adaptor_mode euk` to override it.
 When GraphBin is enabled, it refines bins for the retained contigs that
 still match an original SPAdes graph path.
 
-#### Prokaryotic SAG decontamination
+#### Bulk DNA decontamination
+
+Use `--bulk` for bulk DNA assembly. It is incompatible with `--split` and
+`--split_euk`. Enable `--fcs_gx` to screen each bulk assembly for biological
+contamination after FCS-adaptor. FCS-GX is the only optional biological
+decontamination tool in bulk mode. Supply the FCS-GX database directory and
+a TSV with the columns `sample` and `taxid` for every sample screened.
+[Database configuration](configuration/databases.md)
+
+```bash
+nextflow run . -profile base,docker --reads '*_R{1,2}.fastq.gz' \
+    --bulk --fcs_gx --fcs_gx_db /path/to/fcs_gx_db --fcs_gx_taxids bulk_taxids.tsv
+```
+
+#### Automatic SAG decontamination
+
+Use `--sag_auto_decontam` on SCGS assemblies without `--split` or `--split_euk`.
+After FCS-adaptor, each assembly is classified by Whokaryote's Tiara-integrated
+model (`--model T`). A domain is assigned when at least 70% of the assembly's
+bases belong to contigs classified in that domain. Contigs below 5,000 bp and
+contigs without a prediction count as unclassified. If neither domain reaches
+the threshold, the sample is reported as undetermined and continues with its
+FCS-adaptor assembly for domain-independent analyses. The automatic mode
+selects the domain per sample. Omit `--euk`, `--fungus`, and `--bulk`.
+
+```bash
+nextflow run . -profile base,docker --reads '*_R{1,2}.fastq.gz' \
+    --sag_auto_decontam --mdmcleaner --mdmcleaner_db /path/to/mdmcleaner_db \
+    --fcs_gx --fcs_gx_db /path/to/fcs_gx_db --fcs_gx_taxids sag_taxids.tsv
+```
+
+Both cleaners are off by default. With `--sag_auto_decontam`, enable
+`--mdmcleaner` for prokaryotic assemblies, `--fcs_gx` for eukaryotic assemblies,
+or both. Samples in a domain with its cleaner disabled continue with their
+FCS-adaptor assemblies. Prepare the reference databases with
+`--prepare_databases --db_type mdmcleaner,fcs_gx`.
+[Database configuration](configuration/databases.md)
+
+When FCS-GX is enabled, supply each eukaryotic SAG's target NCBI TaxID
+in a two-column TSV with the header `sample` and `taxid`. The sample ID must
+match the SCGS sample ID derived from the reads. Point `--fcs_gx_db` at the
+prepared directory containing `all.gxi` and the other FCS-GX database files.
+FCS-GX applies the recommended `EXCLUDE`, `TRIM`, and `FIX` actions and
+preserves review calls in the report. Classification and decontamination
+reports are published per sample under `sag_domain/`, `mdmcleaner/`, and
+`fcs_gx/`, with summary tables in MultiQC.
+[Whokaryote documentation](https://github.com/LottePronk/whokaryote#using-whokaryote) · [NCBI FCS-GX inputs and database](https://github.com/ncbi/fcs/wiki/FCS-GX-input)
+
+#### MDMcleaner with a known prokaryotic SAG
 
 Enable MDMcleaner for SCGS assembly runs without `--split`, `--split_euk`,
 `--euk`, or `--fungus`. Prepare the reference database using
@@ -97,7 +145,7 @@ as `delete`, retains contigs flagged for evaluation, and uses the resulting
 assembly for downstream QC and annotation. The FASTA files and per-contig
 reports are published under `mdmcleaner/<sample_id>/`.
 
-#### Eukaryotic SAG decontamination
+#### Manual review with a known eukaryotic SAG
 
 In `--euk` and `--fungus` mode, FCS-adaptor screens for synthetic sequence.
 For biological contaminants, run FCS-GX on the assembly with a reliable target

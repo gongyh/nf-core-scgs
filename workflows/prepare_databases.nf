@@ -16,7 +16,7 @@ def helpMessage() {
     --db_type <list>              Comma-separated databases to prepare (default: all)
     Available: checkm2, kofam, eggnog, kraken2,
                                     kraken1, krona, gtdb, blob, metabuli, genomad, nt, core_nt,
-                                    bakta, pgap, dnaberts, eukcc, mdmcleaner, all
+                                    bakta, pgap, dnaberts, eukcc, mdmcleaner, fcs_gx, all
     'all' prepares both nt and core_nt for BLAST.
 
     Output and execution:
@@ -46,6 +46,7 @@ include { KTUPDATETAXONOMY as KRONA_DBDOWNLOAD } from '../modules/local/ktupdate
 include { DNABERTS_DBDOWNLOAD       } from '../modules/local/dnaberts_download'
 include { EUKCC_DBDOWNLOAD          } from '../modules/local/eukcc_download'
 include { MDMCLEANER_DBDOWNLOAD     } from '../modules/local/mdmcleaner_download'
+include { FCSGX_DBDOWNLOAD          } from '../modules/local/fcsgx_download'
 include { GET_SOFTWARE_VERSIONS     } from '../modules/local/get_software_versions/main'
 
 /*
@@ -171,6 +172,12 @@ workflow PREPARE_DATABASES {
         mdmcleaner_download = MDMCLEANER_DBDOWNLOAD()
         ch_published = ch_published.mix(mdmcleaner_download.map { result -> [destination: '.', files: result.db] })
         log.info "Preparing MDMcleaner database in ${params.outdir}/mdmcleaner_db"
+    }
+
+    if (db_types.contains('all') || db_types.contains('fcs_gx')) {
+        fcsgx_download = FCSGX_DBDOWNLOAD()
+        ch_published = ch_published.mix(fcsgx_download.map { result -> [destination: '.', files: result.db] })
+        log.info "Preparing FCS-GX database in ${params.outdir}/fcs_gx_db"
     }
 
     // GET_SOFTWARE_VERSIONS

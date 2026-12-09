@@ -10,7 +10,7 @@ def helpMessage() {
     --reads <glob>                Input reads glob (default: data/*{1,2}.fastq.gz)
     --readPaths <list>            Structured sample/read list supplied in a Nextflow config
     --single_end                  Treat input reads as single-end
-    --bulk                        Process bulk-DNA reads instead of single-cell MDA reads
+    --bulk                        Process bulk-DNA reads without --split or --split_euk
     --mg                          Enable metagenome assembly mode
 
     Reference options:
@@ -37,6 +37,10 @@ def helpMessage() {
     --fcs_adaptor_min_length <int> Minimum contig length after cleaning, in bp (default: 1000)
     --mdmcleaner                  Remove contigs flagged by MDMcleaner from prokaryotic SAG assemblies
     --mdmcleaner_db <path>        MDMcleaner reference database base directory
+    --sag_auto_decontam           Classify each non-split SAG with Whokaryote and Tiara
+    --fcs_gx                      Clean bulk assemblies or classified eukaryotic SAGs with FCS-GX
+    --fcs_gx_db <path>             FCS-GX database directory containing all.gxi
+    --fcs_gx_taxids <path>         TSV with sample and taxid columns for assemblies screened by FCS-GX
     --no_normalize                Skip read normalization before assembly
     --pasa                        Enable PASA scaffolding
     --refs_fna <path>             Scaffold FASTA files or a PanTA database directory
@@ -205,6 +209,8 @@ include { SPADES                } from '../modules/local/spades'
 include { PANTA; PASA           } from '../modules/local/pasa'
 include { FCS_FCSADAPTOR; FCS_FCSADAPTOR as FCS_FCSADAPTOR_PASA } from '../modules/local/fcs_fcsadaptor'
 include { MDMCLEANER            } from '../modules/local/mdmcleaner'
+include { FCSGX                 } from '../modules/local/fcsgx'
+include { SAG_DECONTAMINATION   } from '../subworkflows/local/sag_decontamination'
 include { COMPLETENESS          } from '../modules/local/pangenome/completeness'
 include { TREE                  } from '../modules/local/pangenome/tree'
 
@@ -305,6 +311,12 @@ params.pointfinder_species = "escherichia_coli"
 params.split_bac_level = "genus"
 params.split_euk_level = "genus"
 
+bulk_mode = BooleanParams.value(params, 'bulk')
+split_enabled = BooleanParams.value(params, 'split')
+if (bulk_mode && (split_enabled || BooleanParams.value(params, 'split_euk'))) {
+    exit 1, '--bulk cannot be combined with --split or --split_euk'
+}
+
 bulk_species_options = BulkSpeciesParams.validate(params, true)
 bulk_abundance = bulk_species_options ? file(params.bulk_abundance, glob: false, checkIfExists: true) : null
 if (bulk_abundance && !bulk_abundance.isFile()) exit 1, '--bulk_abundance must be a TSV file'
@@ -342,16 +354,59 @@ if (BooleanParams.value(params, 'fungus') || BooleanParams.value(params, 'euk'))
     euk = true
 }
 
-split_enabled = BooleanParams.value(params, 'split')
 mdmcleaner_enabled = BooleanParams.value(params, 'mdmcleaner')
-if (mdmcleaner_enabled) {
-    if (!ass || euk || split_enabled || BooleanParams.value(params, 'split_euk')) {
-        exit 1, '--mdmcleaner requires prokaryotic SAG assembly mode; disable --euk, --fungus, --split, and --split_euk and enable --ass'
-    }
-    if (!params.mdmcleaner_db) exit 1, '--mdmcleaner requires --mdmcleaner_db'
+sag_auto_decontam = BooleanParams.value(params, 'sag_auto_decontam')
+fcs_gx_enabled = BooleanParams.value(params, 'fcs_gx')
+if (fcs_gx_enabled && (!ass || !(bulk_mode || sag_auto_decontam))) {
+    exit 1, '--fcs_gx requires assembly mode with --bulk or --sag_auto_decontam'
+}
+if (sag_auto_decontam &&
+    (!ass || euk || split_enabled || BooleanParams.value(params, 'split_euk') || bulk_mode)) {
+    exit 1, '--sag_auto_decontam requires SAG assembly mode without --bulk, --split, --split_euk, --euk, or --fungus'
+}
+if (bulk_mode && mdmcleaner_enabled) {
+    exit 1, '--bulk supports only --fcs_gx for biological decontamination'
+}
+if (mdmcleaner_enabled && (!ass || euk || split_enabled || BooleanParams.value(params, 'split_euk'))) {
+    exit 1, '--mdmcleaner requires prokaryotic SAG assembly mode; disable --euk, --fungus, --split, and --split_euk and enable --ass'
+}
+mdmcleaner_db = null
+if (mdmcleaner_enabled && !sag_auto_decontam && !params.mdmcleaner_db) {
+    exit 1, '--mdmcleaner requires --mdmcleaner_db'
+}
+if (mdmcleaner_enabled && params.mdmcleaner_db) {
     mdmcleaner_db = file(params.mdmcleaner_db)
     if (!mdmcleaner_db.resolve('gtdb').isDirectory()) {
         exit 1, "--mdmcleaner_db must contain the MDMcleaner gtdb database directory: ${params.mdmcleaner_db}"
+    }
+}
+
+fcs_gx_db = null
+fcs_gx_taxids = [:]
+if (fcs_gx_enabled) {
+    if (bulk_mode && (!params.fcs_gx_db || !params.fcs_gx_taxids)) {
+        exit 1, '--bulk with --fcs_gx requires --fcs_gx_db and --fcs_gx_taxids'
+    }
+    if (params.fcs_gx_db) {
+        fcs_gx_db = file(params.fcs_gx_db, glob: false)
+        if (!fcs_gx_db.resolve('all.gxi').isFile()) {
+            exit 1, "--fcs_gx_db must contain the FCS-GX all.gxi index: ${fcs_gx_db}"
+        }
+    }
+    if (params.fcs_gx_taxids) {
+        def sheet = file(params.fcs_gx_taxids, glob: false, checkIfExists: true)
+        def lines = sheet.readLines()
+        if (!lines || lines.first() != 'sample\ttaxid') {
+            exit 1, '--fcs_gx_taxids requires a tab-separated header with sample and taxid'
+        }
+        lines.drop(1).findAll { line -> line.trim() }.each { line ->
+            def fields = line.split('\t', -1).collect { value -> value.trim() }
+            if (fields.size() != 2 || !fields[0] || !(fields[1] ==~ /[1-9][0-9]*/) ||
+                fcs_gx_taxids.containsKey(fields[0])) {
+                error "Invalid or duplicate entry in --fcs_gx_taxids: ${line}"
+            }
+            fcs_gx_taxids[fields[0]] = fields[1]
+        }
     }
 }
 
@@ -588,8 +643,15 @@ if (params.refs_fna) {
 
 summary = [:]
 
-    if (ass) summary['Genome annotation'] = euk ? 'AUGUSTUS' : annotation_options.summary
-    if (mdmcleaner_enabled) summary['MDMcleaner database'] = mdmcleaner_db
+    if (ass) {
+        summary['Genome annotation'] = sag_auto_decontam ? "By SAG domain (AUGUSTUS or ${annotation_options.summary})" :
+            (euk ? 'AUGUSTUS' : annotation_options.summary)
+    }
+    if (mdmcleaner_db) summary['MDMcleaner database'] = mdmcleaner_db
+    if (sag_auto_decontam) {
+        summary['SAG domain classification'] = 'Whokaryote + Tiara'
+    }
+    if (fcs_gx_db) summary['FCS-GX database'] = fcs_gx_db
     display_header(summary, custom_runName, single_end)
     ch_published = channel.empty()
     ch_multiqc_files = channel.empty()
@@ -788,6 +850,8 @@ summary = [:]
     // ASSEMBLY
     ctg1000 = channel.empty()
     ctg = channel.empty()
+    prokaryotic_ctg = channel.empty()
+    eukaryotic_ctg = channel.empty()
     ch_multiqc_spades = channel.empty()
     if ( ass ) {
         // NORMALIZE
@@ -846,7 +910,20 @@ summary = [:]
             ctg = ctg_denovo
         }
 
-        if (mdmcleaner_enabled) {
+        if (sag_auto_decontam) {
+            SAG_DECONTAMINATION(
+                ctg1000, ctg,
+                mdmcleaner_enabled, mdmcleaner_db,
+                fcs_gx_enabled, fcs_gx_db, fcs_gx_taxids,
+                params.refs_fna ? true : false
+            )
+            ctg1000 = SAG_DECONTAMINATION.out.full
+            ctg = SAG_DECONTAMINATION.out.compact
+            prokaryotic_ctg = SAG_DECONTAMINATION.out.prokaryotes
+            eukaryotic_ctg = SAG_DECONTAMINATION.out.eukaryotes
+            ch_multiqc_files = ch_multiqc_files.mix(SAG_DECONTAMINATION.out.mqc)
+            ch_published = ch_published.mix(SAG_DECONTAMINATION.out.published)
+        } else if (mdmcleaner_enabled) {
             mdmcleaner = MDMCLEANER(ctg1000, mdmcleaner_db, params.refs_fna ? true : false)
             ctg1000 = mdmcleaner.map { result -> tuple(result.meta, result.cleaned_assembly) }
             ctg = mdmcleaner.map { result -> tuple(result.meta, result.compact_assembly) }
@@ -854,8 +931,24 @@ summary = [:]
             ch_published = ch_published.mix(mdmcleaner.map { result ->
                 [destination: "mdmcleaner/${result.meta.id}", files: result]
             })
+        } else if (bulk_mode && fcs_gx_enabled) {
+            gx_input = ctg1000.map { meta, assembly ->
+                def taxid = fcs_gx_taxids[meta.id.toString()]
+                if (!taxid) error "Bulk sample ${meta.id} requires a target TaxID in --fcs_gx_taxids"
+                tuple(meta, assembly, taxid)
+            }
+            fcs_gx = FCSGX(gx_input, fcs_gx_db, params.refs_fna ? true : false)
+            ctg1000 = fcs_gx.map { result -> tuple(result.meta, result.cleaned_assembly) }
+            ctg = fcs_gx.map { result -> tuple(result.meta, result.compact_assembly) }
+            ch_multiqc_files = ch_multiqc_files.mix(fcs_gx.map { result -> result.mqc })
+            ch_published = ch_published.mix(fcs_gx.map { result ->
+                [destination: "fcs_gx/${result.meta.id}", files: result]
+            })
         }
     }
+
+    prokaryotic_ctg = sag_auto_decontam ? prokaryotic_ctg : ctg
+    eukaryotic_ctg = sag_auto_decontam ? eukaryotic_ctg : ctg
 
     // GENOMAD
     if ( BooleanParams.value(params, 'genomad') ) {
@@ -938,7 +1031,7 @@ summary = [:]
     ch_multiqc_checkm = channel.empty()
     if (!euk) {
         checkm_lineagewf = CHECKM_LINEAGEWF(
-            ctg.collect { entry -> entry[1] },
+            prokaryotic_ctg.collect { entry -> entry[1] },
             params.genus ? true : false
         )
         ch_multiqc_checkm = checkm_lineagewf.map { result -> result.mqc_tsv }
@@ -949,7 +1042,7 @@ summary = [:]
     ch_multiqc_checkm2 = channel.empty()
     if (!euk && BooleanParams.value(params, 'checkm2') && params.checkm2_db) {
         checkm2 = CHECKM2(
-            ctg.collect { entry -> entry[1] },
+            prokaryotic_ctg.collect { entry -> entry[1] },
             'fasta',
             checkm2_db
         )
@@ -1058,8 +1151,8 @@ summary = [:]
     }
 
     if (!euk) {
-        uniop = UNIOP(ctg)
-        prompredict = PROMPREDICT(ctg)
+        uniop = UNIOP(prokaryotic_ctg)
+        prompredict = PROMPREDICT(prokaryotic_ctg)
         ch_published = ch_published.mix(uniop.map { result -> [destination: 'operons', files: result] })
         ch_published = ch_published.mix(prompredict.map { result -> [destination: 'promoters', files: result] })
     }
@@ -1067,7 +1160,7 @@ summary = [:]
     // STARAMR
     if (!BooleanParams.value(params, 'euk')) {
         if (BooleanParams.value(params, 'acquired') || BooleanParams.value(params, 'point')) {
-            ch_staramr_input = ctg.map { meta, contigs ->
+            ch_staramr_input = prokaryotic_ctg.map { meta, contigs ->
                 tuple(meta, contigs, BooleanParams.value(params, 'acquired'), BooleanParams.value(params, 'point'), params.pointfinder_species ?: '')
             }
             staramr = STARAMR(ch_staramr_input)
@@ -1126,7 +1219,7 @@ summary = [:]
 
     final_genomes = split_enabled ? split_fa.flatMap { bins -> bins }.map { bin ->
         tuple([id: bin.baseName], bin)
-    } : ctg
+    } : prokaryotic_ctg
     ch_annotation_taxa = channel.empty()
     if (gtdb_enabled && (split_enabled || (annotation_options.pgap && gtdb.isDirectory()))) {
         ch_final_fastas = final_genomes.map { _meta, genome_fasta -> genome_fasta }.toList()
@@ -1149,18 +1242,19 @@ summary = [:]
 
     faa = channel.empty()
     ch_multiqc_prokka = channel.empty()
-    if (euk) {
-        augustus = AUGUSTUS(ctg)
+    if (euk || sag_auto_decontam) {
+        augustus = AUGUSTUS(eukaryotic_ctg)
         ch_multiqc_files = ch_multiqc_files.mix(augustus.map { result -> result.mqc })
         ch_published = ch_published.mix(augustus.map { result -> [destination: 'augustus', files: [result.faa, result.out_put]] })
         faa = augustus.map { result -> tuple(result.meta, result.faa) }
-        eukcc = EUKCC(ctg, eukcc_db)
+        eukcc = EUKCC(eukaryotic_ctg, eukcc_db)
         ch_multiqc_files = ch_multiqc_files.mix(eukcc.map { result -> result.mqc })
         ch_published = ch_published.mix(eukcc.map { result -> [destination: 'eukcc', files: [result.out_put]] })
-    } else if (ass) {
+    }
+    if (ass && !euk) {
         ANNOTATE_PROKARYOTIC_GENOMES(final_genomes, ch_annotation_taxa.toList(), annotation_options)
         ch_published = ch_published.mix(ANNOTATE_PROKARYOTIC_GENOMES.out.published)
-        faa = ANNOTATE_PROKARYOTIC_GENOMES.out.proteins
+        faa = faa.mix(ANNOTATE_PROKARYOTIC_GENOMES.out.proteins)
         ch_multiqc_prokka = ANNOTATE_PROKARYOTIC_GENOMES.out.prokka_multiqc
         ch_multiqc_files = ch_multiqc_files.mix(ANNOTATE_PROKARYOTIC_GENOMES.out.annotation_mqc)
         phispy = PHISPY(ANNOTATE_PROKARYOTIC_GENOMES.out.genbank)

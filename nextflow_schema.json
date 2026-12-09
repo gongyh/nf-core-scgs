@@ -368,7 +368,7 @@
                 "bulk": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Bulk sequencing data?"
+                    "description": "Process bulk-DNA reads in SCGS. Incompatible with split and split_euk. FCS-GX is the optional biological decontaminator."
                 },
                 "mg": {
                     "type": "boolean",
@@ -398,7 +398,7 @@
                 "db_type": {
                     "type": "string",
                     "default": "all",
-                    "description": "Comma-separated databases to prepare: checkm2, kofam, eggnog, kraken2, kraken1, krona, gtdb, blob, metabuli, genomad, nt, core_nt, bakta, pgap, dnaberts, eukcc, mdmcleaner, or all. The all selection includes both nt and core_nt."
+                    "description": "Comma-separated databases to prepare: checkm2, kofam, eggnog, kraken2, kraken1, krona, gtdb, blob, metabuli, genomad, nt, core_nt, bakta, pgap, dnaberts, eukcc, mdmcleaner, fcs_gx, or all. The all selection includes both nt and core_nt."
                 },
                 "genus": {
                     "type": "string",
@@ -536,6 +536,24 @@
                 "mdmcleaner_db": {
                     "type": "string",
                     "description": "Path to the base directory of a prepared MDMcleaner database."
+                },
+                "sag_auto_decontam": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Classify each non-split SAG with Whokaryote and Tiara and route it to any enabled decontamination tool."
+                },
+                "fcs_gx": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Clean bulk assemblies or classified eukaryotic SAGs with FCS-GX. Requires --bulk or --sag_auto_decontam."
+                },
+                "fcs_gx_db": {
+                    "type": "string",
+                    "description": "Directory containing the FCS-GX all.gxi database and its companion files."
+                },
+                "fcs_gx_taxids": {
+                    "type": "string",
+                    "description": "TSV with sample and taxid columns giving the target NCBI TaxID for each assembly screened by FCS-GX."
                 },
                 "min_length": {
                     "type": "integer",

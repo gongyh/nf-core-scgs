@@ -35,7 +35,7 @@ nextflow run gongyh/nf-core-scgs \
 are:
 
 ```text
-checkm2, kofam, eggnog, kraken2, kraken1, krona, gtdb, blob, metabuli, genomad, nt, core_nt, bakta, pgap, dnaberts, eukcc, mdmcleaner, all
+checkm2, kofam, eggnog, kraken2, kraken1, krona, gtdb, blob, metabuli, genomad, nt, core_nt, bakta, pgap, dnaberts, eukcc, mdmcleaner, fcs_gx, all
 ```
 
 Do not use this workflow for every analysis by default. Prepare only the
@@ -47,25 +47,26 @@ The table below maps each preparation selector to its output and the pipeline
 parameter that consumes it. Paths are shown relative to the database output
 directory.
 
-| `--db_type` value | Prepared resource                           | Use it with                                                         | Workflow               |
-| ----------------- | ------------------------------------------- | ------------------------------------------------------------------- | ---------------------- |
-| `checkm2`         | `checkm2_db/`                               | `--checkm2_db /path/to/checkm2_db`                                  | SCGS and MINIMETA      |
-| `kofam`           | `kofam_db/profiles/` and `kofam_db/ko_list` | `--kofam_profile /path/to/profiles --kofam_kolist /path/to/ko_list` | SCGS and MINIMETA      |
-| `eggnog`          | `eggnog_db/`                                | `--eggnog_db /path/to/eggnog_db`                                    | SCGS and MINIMETA      |
-| `kraken2`         | `kraken2_db/`                               | `--kraken2_db /path/to/kraken2_db`                                  | SCGS                   |
-| `kraken1`         | `kraken1_db/`                               | `--kraken1_db /path/to/kraken1_db`                                  | SCGS                   |
-| `krona`           | `krona_db/taxonomy.tab`                     | `--krona_db /path/to/krona_db/taxonomy.tab`                         | SCGS                   |
-| `gtdb`            | `gtdb_db/`                                  | `--gtdb /path/to/gtdb_db`                                           | SCGS and MINIMETA      |
-| `blob`            | `blob_db/nodesDB.txt`                       | `--blob_db /path/to/blob_db/nodesDB.txt`                            | SCGS                   |
-| `metabuli`        | `metabuli_db/`                              | `--metabuli_db /path/to/metabuli_db`                                | MINIMETA               |
-| `genomad`         | `db/`                                       | `--genomad_db /path/to/db`                                          | SCGS                   |
-| `nt`              | `nt_db/`                                    | `--nt_db /path/to/nt_db`                                            | SCGS                   |
-| `core_nt`         | `core_nt_db/`                               | `--nt_db /path/to/core_nt_db`                                       | SCGS                   |
-| `bakta`           | `bakta_db/`                                 | `--bakta_db /path/to/bakta_db`                                      | SCGS and MINIMETA      |
-| `pgap`            | `pgap_db/`                                  | `--pgap_dir /path/to/pgap_db`                                       | SCGS and MINIMETA      |
-| `dnaberts`        | `dnaberts_db/`                              | `--DNABERTS_dir /path/to/dnaberts_db`                               | MINIMETA               |
-| `eukcc`           | `eukcc_db/`                                 | `--eukcc_db /path/to/eukcc_db`                                      | SCGS                   |
-| `mdmcleaner`      | `mdmcleaner_db/gtdb/`                       | `--mdmcleaner --mdmcleaner_db /path/to/mdmcleaner_db`               | SCGS (prokaryotic SAG) |
+| `--db_type` value | Prepared resource                           | Use it with                                                         | Workflow                           |
+| ----------------- | ------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------- |
+| `checkm2`         | `checkm2_db/`                               | `--checkm2_db /path/to/checkm2_db`                                  | SCGS and MINIMETA                  |
+| `kofam`           | `kofam_db/profiles/` and `kofam_db/ko_list` | `--kofam_profile /path/to/profiles --kofam_kolist /path/to/ko_list` | SCGS and MINIMETA                  |
+| `eggnog`          | `eggnog_db/`                                | `--eggnog_db /path/to/eggnog_db`                                    | SCGS and MINIMETA                  |
+| `kraken2`         | `kraken2_db/`                               | `--kraken2_db /path/to/kraken2_db`                                  | SCGS                               |
+| `kraken1`         | `kraken1_db/`                               | `--kraken1_db /path/to/kraken1_db`                                  | SCGS                               |
+| `krona`           | `krona_db/taxonomy.tab`                     | `--krona_db /path/to/krona_db/taxonomy.tab`                         | SCGS                               |
+| `gtdb`            | `gtdb_db/`                                  | `--gtdb /path/to/gtdb_db`                                           | SCGS and MINIMETA                  |
+| `blob`            | `blob_db/nodesDB.txt`                       | `--blob_db /path/to/blob_db/nodesDB.txt`                            | SCGS                               |
+| `metabuli`        | `metabuli_db/`                              | `--metabuli_db /path/to/metabuli_db`                                | MINIMETA                           |
+| `genomad`         | `db/`                                       | `--genomad_db /path/to/db`                                          | SCGS                               |
+| `nt`              | `nt_db/`                                    | `--nt_db /path/to/nt_db`                                            | SCGS                               |
+| `core_nt`         | `core_nt_db/`                               | `--nt_db /path/to/core_nt_db`                                       | SCGS                               |
+| `bakta`           | `bakta_db/`                                 | `--bakta_db /path/to/bakta_db`                                      | SCGS and MINIMETA                  |
+| `pgap`            | `pgap_db/`                                  | `--pgap_dir /path/to/pgap_db`                                       | SCGS and MINIMETA                  |
+| `dnaberts`        | `dnaberts_db/`                              | `--DNABERTS_dir /path/to/dnaberts_db`                               | MINIMETA                           |
+| `eukcc`           | `eukcc_db/`                                 | `--eukcc_db /path/to/eukcc_db`                                      | SCGS                               |
+| `mdmcleaner`      | `mdmcleaner_db/gtdb/`                       | `--mdmcleaner --mdmcleaner_db /path/to/mdmcleaner_db`               | SCGS (prokaryotic SAG)             |
+| `fcs_gx`          | `fcs_gx_db/`                                | `--fcs_gx --fcs_gx_db /path/to/fcs_gx_db`                           | SCGS (bulk DNA and eukaryotic SAG) |
 
 `checkm2` enables CheckM2 quality assessment. In MINIMETA,
 `--run_cooccurrence_checkm` additionally runs CheckM2 on co-occurrence bins.
@@ -91,6 +92,15 @@ The workflow verifies the archive checksum and publishes `./databases/mdmcleaner
 by default. Pass that directory as `--mdmcleaner_db` when enabling MDMcleaner
 in SCGS. The task work directory needs space for both the archive and its
 extracted files. [MDMcleaner publication database](https://doi.org/10.5281/zenodo.5698995)
+
+To prepare the full FCS-GX database, run
+`nextflow run gongyh/nf-core-scgs --prepare_databases --db_type fcs_gx -profile docker`.
+The workflow uses the NCBI manifest to download and verify the database, then
+publishes `./databases/fcs_gx_db/` by default. The task work directory needs
+approximately 470 GiB of free space, and publishing by copy requires space for
+the output copy as well. Use `--fcs_gx_db` to pass that directory to SCGS.
+The `all` database selection also prepares FCS-GX.
+[NCBI FCS-GX database documentation](https://github.com/ncbi/fcs/wiki/FCS-GX-input#fcs-gx-database-location)
 
 `pgap` downloads the annotation and TaxCheck data for the pinned NCBI PGAP image.
 To prepare just these files, run
@@ -126,6 +136,7 @@ params {
     DNABERTS_dir  = '/shared/scgs-databases/dnaberts_db'
     eukcc_db      = '/shared/scgs-databases/eukcc_db'
     mdmcleaner_db = '/shared/scgs-databases/mdmcleaner_db'
+    fcs_gx_db     = '/shared/scgs-databases/fcs_gx_db'
     kofam_profile = '/shared/scgs-databases/kofam_db/profiles'
     kofam_kolist  = '/shared/scgs-databases/kofam_db/ko_list'
     eggnog_db     = '/shared/scgs-databases/eggnog_db'
