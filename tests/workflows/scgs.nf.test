@@ -59,25 +59,24 @@ nextflow_workflow {
         }
     }
 
-    test("Reject conflicting SCGS mode selectors") {
+    test("Reject unsupported SCGS mode values") {
         tag "scgs-mode"
         when {
             params {
-                mode = 'bulk'
-                mc = true
+                mode = 'split'
             }
         }
         then {
             assert !workflow.success
-            assert workflow.stdout.any { it.contains('Conflicting SCGS modes') }
+            assert workflow.stdout.any { it.contains('--mode must be bulk, sc, or mc') }
         }
     }
 
-    test("Accept --mc as shorthand for --mode mc") {
+    test("SCGS mc mode requires assembly") {
         tag "scgs-mode"
         when {
             params {
-                mc = true
+                mode = 'mc'
                 ass = false
             }
         }

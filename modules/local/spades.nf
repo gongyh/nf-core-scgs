@@ -19,17 +19,21 @@ process SPADES {
     def prefix = task.ext.prefix ?: "${meta.id}"
     def args = task.ext.args ?: ''
     def mode = '--sc --careful'
-    if (params.get('mode') == 'bulk') { mode = '--cov-cutoff auto --careful' }
-    if (BooleanParams.value(params, 'mg')) { mode = '--meta' }
+    if (params.get('mode') == 'bulk') {
+        def bulk_modes = [isolate: '--isolate', careful: '--cov-cutoff auto --careful', meta: '--meta']
+        mode = bulk_modes[params.bulk_ass_mode]
+    }
     def rcl = meta.single_end ? "-s ${reads[0]}" : "-1 ${reads[0]} -2 ${reads[1]}"
     def se_pe = meta.single_end ? "SE" : "PE"
     """
     spades.py ${rcl} ${mode} ${args} -t ${task.cpus} -m ${task.memory.toGiga()} -o ${prefix}.spades_out
 
-    corrected_files=( \$(ls ${prefix}.spades_out/corrected/*.cor.fastq.gz 2>/dev/null | grep -v unpaired) )
-    cp "\${corrected_files[0]}" ${prefix}.corrected_R1.fastq.gz
-    if [ "${se_pe}" = "PE" ]; then
-        cp "\${corrected_files[1]}" ${prefix}.corrected_R2.fastq.gz
+    if [ "${mode}" != "--isolate" ]; then
+        corrected_files=( \$(ls ${prefix}.spades_out/corrected/*.cor.fastq.gz 2>/dev/null | grep -v unpaired) )
+        cp "\${corrected_files[0]}" ${prefix}.corrected_R1.fastq.gz
+        if [ "${se_pe}" = "PE" ]; then
+            cp "\${corrected_files[1]}" ${prefix}.corrected_R2.fastq.gz
+        fi
     fi
 
     if [ "${args}" = "--only-error-correction" ]; then

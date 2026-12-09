@@ -82,11 +82,11 @@ still match an original SPAdes graph path.
 
 ### SCGS modes
 
-| Mode | Input |
-| --- | --- |
-| `--mode bulk` | Reads from a pure culture. |
+| Mode                  | Input                                                         |
+| --------------------- | ------------------------------------------------------------- |
+| `--mode bulk`         | Reads from a pure culture.                                    |
 | `--mode sc` (default) | Single-cell reads for single amplified genome (SAG) analysis. |
-| `--mode mc` | Multi-cell reads for single-sample mini-metagenome analysis. |
+| `--mode mc`           | Multi-cell reads for single-sample mini-metagenome analysis.  |
 
 In `mc` mode, SCGS assembles each sample independently and bins its contigs by
 taxonomy. Multiple samples can be supplied in one run. Keep assembly enabled
@@ -99,9 +99,21 @@ nextflow run . -profile base,docker --reads '*_R{1,2}.fastq.gz' \
     --mode mc --nt_db /path/to/nt_db --blob_db /path/to/nodesDB.txt
 ```
 
-`--mc` is shorthand for `--mode mc`.
 Use the [MINIMETA workflow](../MINIMETA.md) to assemble multiple input
 samples jointly.
+
+#### Bulk assembly
+
+For `--mode bulk`, choose the SPAdes strategy with `--bulk_ass_mode`.
+
+| Value               | SPAdes options                |
+| ------------------- | ----------------------------- |
+| `careful` (default) | `--cov-cutoff auto --careful` |
+| `isolate`           | `--isolate` for isolate reads |
+| `meta`              | `--meta` for paired-end reads |
+
+Replace `--mg` in bulk assembly commands with `--bulk_ass_mode meta`.
+[SPAdes 3.15.5 options](https://github.com/ablab/spades/blob/v3.15.5/README.md#basicopt)
 
 #### Bulk DNA decontamination
 

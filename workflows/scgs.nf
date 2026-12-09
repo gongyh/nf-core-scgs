@@ -11,8 +11,6 @@ def helpMessage() {
     --readPaths <list>            Structured sample/read list supplied in a Nextflow config
     --single_end                  Treat input reads as single-end
     --mode <bulk|sc|mc>           Select pure-culture bulk, single-cell (default), or multi-cell mini-meta
-    --mc                          Shorthand for --mode mc
-    --mg                          Enable metagenome assembly mode
 
     Reference options:
     --genome <name>               Configured iGenomes reference name
@@ -34,6 +32,7 @@ def helpMessage() {
     --bbmap                       Remove host-derived reads with BBMap
     --host_ref <path>             Host reference sequence used with --bbmap
     --ass [true|false]            Assemble reads with SPAdes (default: true)
+    --bulk_ass_mode <isolate|careful|meta>  SPAdes strategy in bulk mode (default: careful; meta requires paired-end reads)
     --fcs_adaptor_mode <prok|euk> Override FCS-adaptor mode (inferred from --euk or --fungus)
     --fcs_adaptor_min_length <int> Minimum contig length after cleaning, in bp (default: 1000)
     --mdmcleaner                  Remove contigs flagged by MDMcleaner from prokaryotic SAG assemblies
@@ -311,9 +310,16 @@ params.pointfinder_species = "escherichia_coli"
 params.split_bac_level = "genus"
 params.split_euk_level = "genus"
 
-scgs_mode = ScgsMode.resolve(params)
+scgs_mode = params.mode == null ? 'sc' : params.mode
+if (!(scgs_mode in ['bulk', 'sc', 'mc'])) {
+    exit 1, "--mode must be bulk, sc, or mc (got: ${scgs_mode})"
+}
 bulk_mode = scgs_mode == 'bulk'
 mc_mode = scgs_mode == 'mc'
+bulk_ass_mode = params.bulk_ass_mode
+if (!(bulk_ass_mode in ['isolate', 'careful', 'meta'])) {
+    exit 1, "--bulk_ass_mode must be isolate, careful, or meta (got: ${bulk_ass_mode})"
+}
 split_euk = BooleanParams.value(params, 'split_euk')
 bulk_species_options = BulkSpeciesParams.validate(params, scgs_mode)
 if (split_euk && !mc_mode) {
@@ -359,6 +365,9 @@ if (params.vcf) {
 }
 
 single_end = BooleanParams.value(params, 'single_end')
+if (ass && bulk_mode && bulk_ass_mode == 'meta' && single_end) {
+    exit 1, '--bulk_ass_mode meta requires paired-end reads'
+}
 
 euk = false
 if (BooleanParams.value(params, 'fungus') || BooleanParams.value(params, 'euk')) {
@@ -654,6 +663,7 @@ if (params.refs_fna) {
 summary = [:]
 
     if (ass) {
+        if (bulk_mode) summary['Bulk assembly mode'] = bulk_ass_mode
         summary['Genome annotation'] = sag_auto_decontam ? "By SAG domain (AUGUSTUS or ${annotation_options.summary})" :
             (euk ? 'AUGUSTUS' : annotation_options.summary)
     }

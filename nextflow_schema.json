@@ -318,13 +318,8 @@
                 "mode": {
                     "type": "string",
                     "enum": ["bulk", "sc", "mc"],
-                    "default": "sc",
-                    "description": "SCGS mode: bulk for pure cultures, sc for single cells, or mc for multi-cell samples assembled and binned independently."
-                },
-                "mc": {
-                    "type": "boolean",
-                    "default": false,
-                    "description": "Shorthand for --mode mc."
+                    "default": null,
+                    "description": "SCGS mode: bulk for pure cultures, sc for single cells, or mc for multi-cell samples assembled and binned independently. Defaults to sc when no mode selector is supplied."
                 },
                 "split_euk": {
                     "type": "boolean",
@@ -371,10 +366,11 @@
                     "default": false,
                     "description": "Enable bbmap align?"
                 },
-                "mg": {
-                    "type": "boolean",
-                    "default": false,
-                    "description": "Metagenomic sequencing data?"
+                "bulk_ass_mode": {
+                    "type": "string",
+                    "enum": ["isolate", "careful", "meta"],
+                    "default": "careful",
+                    "description": "SPAdes assembly strategy for SCGS --mode bulk. The meta strategy requires paired-end reads."
                 },
                 "ass": {
                     "type": "boolean",

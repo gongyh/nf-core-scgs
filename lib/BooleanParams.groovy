@@ -3,12 +3,12 @@ class BooleanParams {
         'help', 'minimeta', 'prepare_databases', 'monochrome_logs',
         'igenomes_ignore', 'show_hidden_params', 'validationShowHiddenParams',
         'validationSchemaIgnoreParams', 'plaintext_email',
-        'single_end', 'mg', 'notrim', 'saveTrimmed',
+        'single_end', 'notrim', 'saveTrimmed',
         'saveAlignedIntermediates', 'allow_multi_align', 'ass',
         'no_normalize', 'euk', 'fungus', 'saturation', 'snv', 'cnv',
         'doubletd', 'bbmap', 'kraken', 'genomad', 'checkm2', 'blastn',
         'blob', 'acdc', 'pangenome', 'completeness', 'tree', 'eggnog',
-        'kofam', 'acquired', 'point', 'mc', 'split_euk', 'graphbin',
+        'kofam', 'acquired', 'point', 'split_euk', 'graphbin',
         'gtdbtk', 'pasa', 'run_cooccurrence_checkm', 'nanopore', 'remap', 'mdmcleaner',
         'sag_auto_decontam', 'fcs_gx'
     ].asImmutable()
