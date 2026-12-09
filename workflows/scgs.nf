@@ -10,7 +10,8 @@ def helpMessage() {
     --reads <glob>                Input reads glob (default: data/*{1,2}.fastq.gz)
     --readPaths <list>            Structured sample/read list supplied in a Nextflow config
     --single_end                  Treat input reads as single-end
-    --bulk                        Process bulk-DNA reads without --split or --split_euk
+    --mode <bulk|sc|mc>           Select pure-culture bulk, single-cell (default), or multi-cell mini-meta
+    --mc                          Shorthand for --mode mc
     --mg                          Enable metagenome assembly mode
 
     Reference options:
@@ -37,7 +38,7 @@ def helpMessage() {
     --fcs_adaptor_min_length <int> Minimum contig length after cleaning, in bp (default: 1000)
     --mdmcleaner                  Remove contigs flagged by MDMcleaner from prokaryotic SAG assemblies
     --mdmcleaner_db <path>        MDMcleaner reference database base directory
-    --sag_auto_decontam           Classify each non-split SAG with Whokaryote and Tiara
+    --sag_auto_decontam           Classify each SAG with Whokaryote and Tiara in sc mode
     --fcs_gx                      Clean bulk assemblies or classified eukaryotic SAGs with FCS-GX
     --fcs_gx_db <path>             FCS-GX database directory containing all.gxi
     --fcs_gx_taxids <path>         TSV with sample and taxid columns for assemblies screened by FCS-GX
@@ -54,9 +55,8 @@ def helpMessage() {
     --doubletd                    Detect doublets after MonoVar calling
     --genomad                     Run geNomad analysis
     --checkm2                     Run CheckM2 when --checkm2_db is available
-    --split                       Split bacterial draft genomes by taxonomic annotation
-    --split_euk                   Split eukaryotic draft genomes by taxonomic annotation
-    --split_bac_level <level>     Bacterial taxonomic level for --split (default: genus)
+    --split_euk                   Enable eukaryotic binning in mc mode (requires --eukcc_db)
+    --split_bac_level <level>     Bacterial taxonomic level in mc mode (default: genus)
     --split_euk_level <level>     Eukaryotic taxonomic level for --split_euk (default: genus)
     --graphbin                    Run GraphBin when splitting de novo assemblies
     --gtdbtk                      Run GTDB-Tk when --gtdb is available
@@ -101,7 +101,7 @@ def helpMessage() {
     --bakta_db <path>             Bakta database directory
     --eukcc_db <path>             EukCC database
     --gtdb <path>                 GTDB database
-    --bulk_abundance <path>       Optional Sylph bulk relative-abundance TSV (requires --split and GTDB-Tk)
+    --bulk_abundance <path>       Optional Sylph bulk relative-abundance TSV (requires mc mode and GTDB-Tk)
     --bulk_top_n <int>            Maximum rank for bulk dominance (default: 10)
     --bulk_min_abundance_pct <number>  Minimum relative abundance percentage for dominance (default: 1.0)
     --augustus_species <name>     Augustus species (default: saccharomyces)
@@ -119,7 +119,7 @@ def helpMessage() {
     """.stripIndent()
 }
 
-def display_header(summary, custom_runName, single_end) {
+def display_header(summary, custom_runName, single_end, mode) {
     // Header log info
     log.info nfcoreHeader()
     //def summary = [:]
@@ -127,7 +127,7 @@ def display_header(summary, custom_runName, single_end) {
     summary['Reads']            = params.reads
     summary['Fasta Ref']        = params.fasta
     summary['Data Type']        = single_end ? 'Single-End' : 'Paired-End'
-    summary['Bulk']             = BooleanParams.value(params, 'bulk') ? 'Yes' : 'No'
+    summary['Mode']             = mode
     if (params.bulk_abundance) {
         summary['Bulk profile'] = params.bulk_abundance
         summary['Bulk thresholds'] = "Top ${params.bulk_top_n}; minimum ${params.bulk_min_abundance_pct}%"
@@ -311,13 +311,24 @@ params.pointfinder_species = "escherichia_coli"
 params.split_bac_level = "genus"
 params.split_euk_level = "genus"
 
-bulk_mode = BooleanParams.value(params, 'bulk')
-split_enabled = BooleanParams.value(params, 'split')
-if (bulk_mode && (split_enabled || BooleanParams.value(params, 'split_euk'))) {
-    exit 1, '--bulk cannot be combined with --split or --split_euk'
+scgs_mode = ScgsMode.resolve(params)
+bulk_mode = scgs_mode == 'bulk'
+mc_mode = scgs_mode == 'mc'
+split_euk = BooleanParams.value(params, 'split_euk')
+bulk_species_options = BulkSpeciesParams.validate(params, scgs_mode)
+if (split_euk && !mc_mode) {
+    exit 1, '--split_euk requires --mode mc'
 }
-
-bulk_species_options = BulkSpeciesParams.validate(params, true)
+if (mc_mode) {
+    if (!ass) exit 1, '--mode mc requires --ass true for per-sample assembly and binning'
+    if (!BooleanParams.value(params, 'blastn') || !params.nt_db ||
+        !BooleanParams.value(params, 'blob') || !params.blob_db) {
+        exit 1, '--mode mc requires contig taxonomy. Enable --blastn and --blob and supply --nt_db and --blob_db.'
+    }
+    if (split_euk && !params.eukcc_db) {
+        exit 1, '--split_euk requires --eukcc_db in mc mode'
+    }
+}
 bulk_abundance = bulk_species_options ? file(params.bulk_abundance, glob: false, checkIfExists: true) : null
 if (bulk_abundance && !bulk_abundance.isFile()) exit 1, '--bulk_abundance must be a TSV file'
 
@@ -358,17 +369,16 @@ mdmcleaner_enabled = BooleanParams.value(params, 'mdmcleaner')
 sag_auto_decontam = BooleanParams.value(params, 'sag_auto_decontam')
 fcs_gx_enabled = BooleanParams.value(params, 'fcs_gx')
 if (fcs_gx_enabled && (!ass || !(bulk_mode || sag_auto_decontam))) {
-    exit 1, '--fcs_gx requires assembly mode with --bulk or --sag_auto_decontam'
+    exit 1, '--fcs_gx requires assembly with --mode bulk or --sag_auto_decontam'
 }
-if (sag_auto_decontam &&
-    (!ass || euk || split_enabled || BooleanParams.value(params, 'split_euk') || bulk_mode)) {
-    exit 1, '--sag_auto_decontam requires SAG assembly mode without --bulk, --split, --split_euk, --euk, or --fungus'
+if (sag_auto_decontam && (!ass || euk || scgs_mode != 'sc')) {
+    exit 1, '--sag_auto_decontam requires --mode sc and --ass true. Omit --euk and --fungus for automatic domain classification.'
 }
 if (bulk_mode && mdmcleaner_enabled) {
-    exit 1, '--bulk supports only --fcs_gx for biological decontamination'
+    exit 1, 'Bulk mode supports only --fcs_gx for biological decontamination'
 }
-if (mdmcleaner_enabled && (!ass || euk || split_enabled || BooleanParams.value(params, 'split_euk'))) {
-    exit 1, '--mdmcleaner requires prokaryotic SAG assembly mode; disable --euk, --fungus, --split, and --split_euk and enable --ass'
+if (mdmcleaner_enabled && (!ass || euk || scgs_mode != 'sc')) {
+    exit 1, '--mdmcleaner requires prokaryotic SAG assembly with --mode sc and --ass true'
 }
 mdmcleaner_db = null
 if (mdmcleaner_enabled && !sag_auto_decontam && !params.mdmcleaner_db) {
@@ -385,7 +395,7 @@ fcs_gx_db = null
 fcs_gx_taxids = [:]
 if (fcs_gx_enabled) {
     if (bulk_mode && (!params.fcs_gx_db || !params.fcs_gx_taxids)) {
-        exit 1, '--bulk with --fcs_gx requires --fcs_gx_db and --fcs_gx_taxids'
+        exit 1, '--fcs_gx in bulk mode requires --fcs_gx_db and --fcs_gx_taxids'
     }
     if (params.fcs_gx_db) {
         fcs_gx_db = file(params.fcs_gx_db, glob: false)
@@ -652,7 +662,7 @@ summary = [:]
         summary['SAG domain classification'] = 'Whokaryote + Tiara'
     }
     if (fcs_gx_db) summary['FCS-GX database'] = fcs_gx_db
-    display_header(summary, custom_runName, single_end)
+    display_header(summary, custom_runName, single_end, scgs_mode)
     ch_published = channel.empty()
     ch_multiqc_files = channel.empty()
     ch_multiqc_remap = channel.empty()
@@ -820,7 +830,7 @@ summary = [:]
             ch_indelrealign_bai = indelrealign.map { result -> tuple(result.meta, result.bai) }
             ch_published = ch_published.mix(indelrealign.map { result -> [destination: 'gatk', files: result] })
         }
-        if (!BooleanParams.value(params, 'bulk') && BooleanParams.value(params, 'snv')) {
+        if (!bulk_mode && BooleanParams.value(params, 'snv')) {
             monovar = MONOVAR(
                 ch_indelrealign_bam.collect { entry -> entry[1] },
                 ch_indelrealign_bai.collect { entry -> entry[1] },
@@ -834,7 +844,7 @@ summary = [:]
                 ch_published = ch_published.mix(doubletd.map { result -> [destination: 'doubletd', files: result] })
             }
         }
-        if (!BooleanParams.value(params, 'bulk') && BooleanParams.value(params, 'cnv') && !single_end) {
+        if (!bulk_mode && BooleanParams.value(params, 'cnv') && !single_end) {
             aneufinder = ANEUFINDER(
                 quast_bam.collect { entry -> entry[1] },
                 quast_bai.collect { entry -> entry[1] }
@@ -1137,7 +1147,7 @@ summary = [:]
     kofam_enabled = BooleanParams.value(params, 'kofam') && params.kofam_profile && params.kofam_kolist
     prokka_for_split = channel.empty()
     kofam_for_split = channel.empty()
-    if (split_enabled && !annotation_options.pgap && annotation_options.fallback == 'prokka') {
+    if (mc_mode && !annotation_options.pgap && annotation_options.fallback == 'prokka') {
         // Keep the assembly-level gene and KO lists used by the split reports.
         assembly_prokka = PROKKA(ctg, annotation_options.proteins)
         prokka_for_split = assembly_prokka.map { result -> result.prokka_for_split }
@@ -1171,9 +1181,8 @@ summary = [:]
 
     ch_multiqc_gtdb = channel.empty()
     split_fa = channel.empty()
-    if (split_enabled) {
-        bin_csv = channel.empty()
-        if (BooleanParams.value(params, 'split_euk') && params.eukcc_db) {
+    if (mc_mode) {
+        if (split_euk) {
             split_checkm_eukcc = SPLIT_CHECKM_EUKCC(
                 ctg1000.collect { entry -> entry[1] },
                 tax_split.collect { entry -> entry[1] },
@@ -1188,7 +1197,7 @@ summary = [:]
             ch_multiqc_files = ch_multiqc_files.mix(split_checkm_eukcc.map { result -> result.mqc })
             ch_multiqc_files = ch_multiqc_files.mix(split_checkm_eukcc.map { result -> result.eukcc_mqc })
             ch_published = ch_published.mix(split_checkm_eukcc.map { result -> [destination: '.', files: result] })
-        } else if (!BooleanParams.value(params, 'split_euk')) {
+        } else {
             split_checkm = SPLIT_CHECKM(
                 ctg1000.collect { entry -> entry[1] },
                 tax_split.collect { entry -> entry[1] },
@@ -1217,11 +1226,11 @@ summary = [:]
 
     }
 
-    final_genomes = split_enabled ? split_fa.flatMap { bins -> bins }.map { bin ->
+    final_genomes = mc_mode ? split_fa.flatMap { bins -> bins }.map { bin ->
         tuple([id: bin.baseName], bin)
     } : prokaryotic_ctg
     ch_annotation_taxa = channel.empty()
-    if (gtdb_enabled && (split_enabled || (annotation_options.pgap && gtdb.isDirectory()))) {
+    if (gtdb_enabled && (mc_mode || (annotation_options.pgap && gtdb.isDirectory()))) {
         ch_final_fastas = final_genomes.map { _meta, genome_fasta -> genome_fasta }.toList()
             .filter { fastas -> !fastas.isEmpty() }.map { fastas -> fastas.toSet() }
         gtdbtk = GTDBTK(ch_final_fastas, gtdb)

@@ -80,10 +80,32 @@ Set `--fcs_adaptor_mode prok` or `--fcs_adaptor_mode euk` to override it.
 When GraphBin is enabled, it refines bins for the retained contigs that
 still match an original SPAdes graph path.
 
+### SCGS modes
+
+| Mode | Input |
+| --- | --- |
+| `--mode bulk` | Reads from a pure culture. |
+| `--mode sc` (default) | Single-cell reads for single amplified genome (SAG) analysis. |
+| `--mode mc` | Multi-cell reads for single-sample mini-metagenome analysis. |
+
+In `mc` mode, SCGS assembles each sample independently and bins its contigs by
+taxonomy. Multiple samples can be supplied in one run. Keep assembly enabled
+and supply `--nt_db` and `--blob_db` with `--blastn` and `--blob` enabled
+(both are on by default). Add `--split_euk` and `--eukcc_db` to include
+eukaryotic binning.
+
+```bash
+nextflow run . -profile base,docker --reads '*_R{1,2}.fastq.gz' \
+    --mode mc --nt_db /path/to/nt_db --blob_db /path/to/nodesDB.txt
+```
+
+`--mc` is shorthand for `--mode mc`.
+Use the [MINIMETA workflow](../MINIMETA.md) to assemble multiple input
+samples jointly.
+
 #### Bulk DNA decontamination
 
-Use `--bulk` for bulk DNA assembly. It is incompatible with `--split` and
-`--split_euk`. Enable `--fcs_gx` to screen each bulk assembly for biological
+In `bulk` mode, enable `--fcs_gx` to screen each assembly for biological
 contamination after FCS-adaptor. FCS-GX is the only optional biological
 decontamination tool in bulk mode. Supply the FCS-GX database directory and
 a TSV with the columns `sample` and `taxid` for every sample screened.
@@ -91,19 +113,19 @@ a TSV with the columns `sample` and `taxid` for every sample screened.
 
 ```bash
 nextflow run . -profile base,docker --reads '*_R{1,2}.fastq.gz' \
-    --bulk --fcs_gx --fcs_gx_db /path/to/fcs_gx_db --fcs_gx_taxids bulk_taxids.tsv
+    --mode bulk --fcs_gx --fcs_gx_db /path/to/fcs_gx_db --fcs_gx_taxids bulk_taxids.tsv
 ```
 
 #### Automatic SAG decontamination
 
-Use `--sag_auto_decontam` on SCGS assemblies without `--split` or `--split_euk`.
+Use `--sag_auto_decontam` on SCGS assemblies in `sc` mode.
 After FCS-adaptor, each assembly is classified by Whokaryote's Tiara-integrated
 model (`--model T`). A domain is assigned when at least 70% of the assembly's
 bases belong to contigs classified in that domain. Contigs below 5,000 bp and
 contigs without a prediction count as unclassified. If neither domain reaches
 the threshold, the sample is reported as undetermined and continues with its
 FCS-adaptor assembly for domain-independent analyses. The automatic mode
-selects the domain per sample. Omit `--euk`, `--fungus`, and `--bulk`.
+selects the domain per sample. Omit `--euk` and `--fungus`.
 
 ```bash
 nextflow run . -profile base,docker --reads '*_R{1,2}.fastq.gz' \
@@ -130,8 +152,8 @@ reports are published per sample under `sag_domain/`, `mdmcleaner/`, and
 
 #### MDMcleaner with a known prokaryotic SAG
 
-Enable MDMcleaner for SCGS assembly runs without `--split`, `--split_euk`,
-`--euk`, or `--fungus`. Prepare the reference database using
+Enable MDMcleaner for SCGS prokaryotic assemblies in `sc` mode.
+Prepare the reference database using
 `--prepare_databases --db_type mdmcleaner` and pass the resulting
 `mdmcleaner_db/` directory. [Database configuration](configuration/databases.md)
 
@@ -250,7 +272,7 @@ for the required taxonomy inputs, thresholds, and examples for both workflows.
 
 Both workflows pick the first available annotator for each prokaryotic genome
 in the order PGAP, Bakta, Prokka. SCGS annotates the cleaned assembly, or the
-bacterial bins that pass the split quality filters with `--split`. SCGS uses
+bacterial bins that pass the quality filters in `mc` mode. SCGS uses
 AUGUSTUS in the eukaryotic branch. MINIMETA annotates the final DAS Tool bins.
 KOfam and EggNOG use the selected annotator's proteins when configured.
 

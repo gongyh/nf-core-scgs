@@ -78,7 +78,13 @@ workflow NFCORE_PREPARE_DATABASES {
 
 workflow {
     main:
+    if (params.containsKey('bulk')) exit 1, '--bulk was removed. Use --mode bulk.'
+    if (params.containsKey('split')) exit 1, '--split was removed. Use --mode mc.'
     BooleanParams.validate(params)
+    if ((params.mode != null || BooleanParams.value(params, 'mc')) &&
+        (BooleanParams.value(params, 'minimeta') || BooleanParams.value(params, 'prepare_databases'))) {
+        exit 1, '--mode and --mc are available in the SCGS workflow'
+    }
     if ((BooleanParams.value(params, 'sag_auto_decontam') || BooleanParams.value(params, 'fcs_gx')) &&
         (BooleanParams.value(params, 'minimeta') || BooleanParams.value(params, 'prepare_databases'))) {
         exit 1, '--sag_auto_decontam and --fcs_gx are available in SCGS assembly mode'

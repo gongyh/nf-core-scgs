@@ -202,7 +202,7 @@ params.DNABERTS_dir = null
 custom_runName = workflow.runName
 single_end = BooleanParams.value(params, 'single_end')
 
-bulk_species_options = BulkSpeciesParams.validate(params, false)
+bulk_species_options = BulkSpeciesParams.validate(params)
 bulk_abundance = bulk_species_options ? file(params.bulk_abundance, glob: false, checkIfExists: true) : null
 if (bulk_abundance && !bulk_abundance.isFile()) exit 1, '--bulk_abundance must be a TSV file'
 

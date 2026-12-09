@@ -32,7 +32,7 @@
                     "type": "string",
                     "format": "file-path",
                     "description": "Optional Sylph merged species relative-abundance TSV for SCGS or MINIMETA.",
-                    "help_text": "Use sylph-tax merge --column relative_abundance with the same GTDB release as GTDB-Tk. Requires --gtdb and GTDB-Tk; SCGS additionally requires --split and its contig taxonomy inputs."
+                    "help_text": "Use sylph-tax merge --column relative_abundance with the same GTDB release as GTDB-Tk. Requires --gtdb and GTDB-Tk. In SCGS, select --mode mc."
                 },
                 "bulk_top_n": {
                     "type": "integer",
@@ -315,15 +315,21 @@
                     "default": true,
                     "description": "Enable GTDB-Tk analysis, including final DAS Tool bins in MINIMETA, when --gtdb is supplied."
                 },
-                "split": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["bulk", "sc", "mc"],
+                    "default": "sc",
+                    "description": "SCGS mode: bulk for pure cultures, sc for single cells, or mc for multi-cell samples assembled and binned independently."
+                },
+                "mc": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Split according to contig taxa annotation(Bacteria)."
+                    "description": "Shorthand for --mode mc."
                 },
                 "split_euk": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Split according to contig taxa annotation(Eukaryota)."
+                    "description": "Enable eukaryotic binning in SCGS mc mode. Requires --eukcc_db."
                 },
                 "graphbin": {
                     "type": "boolean",
@@ -364,11 +370,6 @@
                     "type": "boolean",
                     "default": false,
                     "description": "Enable bbmap align?"
-                },
-                "bulk": {
-                    "type": "boolean",
-                    "default": false,
-                    "description": "Process bulk-DNA reads in SCGS. Incompatible with split and split_euk. FCS-GX is the optional biological decontaminator."
                 },
                 "mg": {
                     "type": "boolean",
@@ -540,12 +541,12 @@
                 "sag_auto_decontam": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Classify each non-split SAG with Whokaryote and Tiara and route it to any enabled decontamination tool."
+                    "description": "Classify each SAG in sc mode with Whokaryote and Tiara and route it to any enabled decontamination tool."
                 },
                 "fcs_gx": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Clean bulk assemblies or classified eukaryotic SAGs with FCS-GX. Requires --bulk or --sag_auto_decontam."
+                    "description": "Clean bulk assemblies or classified eukaryotic SAGs with FCS-GX. Requires --mode bulk or --sag_auto_decontam."
                 },
                 "fcs_gx_db": {
                     "type": "string",

@@ -25,7 +25,7 @@ or renormalized, even when the named species in a sample sum to less than 100%.
 ## Enable the comparison
 
 Both workflows require `--gtdb` and enabled GTDB-Tk (`--gtdbtk true`, the
-default). SCGS also requires `--split` and its contig taxonomy inputs
+default). SCGS also requires `--mode mc` and its contig taxonomy inputs
 (`--blastn`, `--nt_db`, `--blob`, and `--blob_db`). With `--split_euk`, supply
 `--eukcc_db` as well. MINIMETA uses the final DAS Tool bins, not the separate
 post-binning reassembly output.
@@ -33,7 +33,7 @@ post-binning reassembly output.
 ```bash
 # SCGS: mini-meta reads for one sample
 nextflow run . -profile docker --reads '/path/to/mini_R{1,2}.fastq.gz' \
-    --split --nt_db /path/to/nt_db --blob_db /path/to/nodesDB.txt \
+    --mode mc --nt_db /path/to/nt_db --blob_db /path/to/nodesDB.txt \
     --gtdb /path/to/gtdb --bulk_abundance /path/to/bulk_merged.tsv
 
 # MINIMETA: mini-meta reads for joint assembly and binning

@@ -14,6 +14,10 @@
 
 The pipeline is used for single cell genome sequencing data analysis and built using [Nextflow](https://www.nextflow.io), a workflow tool to run tasks across multiple compute infrastructures in a very portable manner. It comes with docker / singularity containers making installation trivial and results highly reproducible.
 
+Select the SCGS mode with `--mode bulk` for pure cultures, `--mode sc` for
+single cells (default), or `--mode mc` for multi-cell samples processed
+independently as single-sample mini-metagenomes. [SCGS modes](docs/usage.md#scgs-modes)
+
 ![Schematic image of scgs pipeline](docs/diagrams/scgs.svg)
 
 ## Quick start

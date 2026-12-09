@@ -29,18 +29,18 @@ nextflow_workflow {
 
     }
 
-    test("Bulk dominance requires the SCGS split branch") {
+    test("Bulk dominance requires SCGS mc mode") {
         tag "bulk-species"
         when {
             params {
-                bulk_abundance = "$baseDir/tests/fixtures/bulk_species_dominance/bulk_species.tsv"
+                bulk_abundance = 'bulk_species.tsv'
                 gtdb = "$baseDir/test-datasets"
-                split = false
+                mode = 'sc'
             }
         }
         then {
             assert !workflow.success
-            assert workflow.stdout.any { it.contains('SCGS --bulk_abundance requires --split') }
+            assert workflow.stdout.any { it.contains('SCGS --bulk_abundance requires --mode mc') }
         }
     }
 
@@ -48,14 +48,42 @@ nextflow_workflow {
         tag "bulk-species"
         when {
             params {
-                bulk_abundance = "$baseDir/tests/fixtures/bulk_species_dominance/bulk_species.tsv"
+                bulk_abundance = 'bulk_species.tsv'
                 gtdb = "$baseDir/test-datasets"
-                split = true
+                mode = 'mc'
             }
         }
         then {
             assert !workflow.success
-            assert workflow.stdout.any { it.contains('requires contig taxonomy for --split') }
+            assert workflow.stdout.any { it.contains('--mode mc requires contig taxonomy') }
+        }
+    }
+
+    test("Reject conflicting SCGS mode selectors") {
+        tag "scgs-mode"
+        when {
+            params {
+                mode = 'bulk'
+                mc = true
+            }
+        }
+        then {
+            assert !workflow.success
+            assert workflow.stdout.any { it.contains('Conflicting SCGS modes') }
+        }
+    }
+
+    test("Accept --mc as shorthand for --mode mc") {
+        tag "scgs-mode"
+        when {
+            params {
+                mc = true
+                ass = false
+            }
+        }
+        then {
+            assert !workflow.success
+            assert workflow.stdout.any { it.contains('--mode mc requires --ass true') }
         }
     }
 

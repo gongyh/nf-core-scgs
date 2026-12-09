@@ -18,13 +18,14 @@ process BBNORM {
     script:
     def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
-    def mode = BooleanParams.value(params, 'bulk') ? "bulk" : "mda"
+    def mode = params.get('mode') == 'bulk' ? "bulk" : "mda"
     def memory_gb = (task.memory.toGiga() * 0.8).intValue()
     def memory = "${memory_gb}g"
     if (meta.single_end) {
     """
     if [ \"${mode}\" == \"bulk\" ]; then
         ln -s ${reads[0]} ${prefix}_norm.fastq.gz
+        echo 'Read normalization skipped in bulk mode.' > ${prefix}.bbnorm.log
     else
         bbnorm.sh in=${reads[0]} out=${prefix}_norm.fastq.gz $args threads=$task.cpus -Xmx${memory} &> ${prefix}.bbnorm.log
     fi
@@ -39,6 +40,7 @@ process BBNORM {
     if [ \"${mode}\" == \"bulk\" ]; then
         ln -s ${reads[0]} ${prefix}_norm_R1.fastq.gz
         ln -s ${reads[1]} ${prefix}_norm_R2.fastq.gz
+        echo 'Read normalization skipped in bulk mode.' > ${prefix}.bbnorm.log
     else
         gzip -cd ${reads[0]} | fastx_renamer -n COUNT -i /dev/stdin -Q33 -z -o ${prefix}_rename_R1_fq.gz
         gzip -cd ${reads[1]} | fastx_renamer -n COUNT -i /dev/stdin -Q33 -z -o ${prefix}_rename_R2_fq.gz
