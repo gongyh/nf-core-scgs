@@ -11,7 +11,7 @@ def helpMessage() {
     --readPaths <list>            Structured sample/read list supplied in a Nextflow config
     --single_end                  Treat input reads as single-end
     --mode <bulk|sc|mc>           Select pure-culture bulk, single-cell (default), or multi-cell mini-meta
-                                  mc requires at least one available binning method
+                                    mc requires at least one available binning method
 
     Reference options:
     --genome <name>               Configured iGenomes reference name
