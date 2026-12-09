@@ -59,6 +59,49 @@ jobs:
           path: test_minimeta/.nextflow.log
           destination: minimeta/nextflow-log.txt
 
+  test_mc:
+    machine:
+      image: ubuntu-2204:2023.04.2
+      resource_class: large
+      docker_layer_caching: true
+    environment:
+      - GIT_LFS_SKIP_SMUDGE: 1
+      - NXF_ANSI_LOG: "false"
+    steps:
+      - checkout
+      - run:
+          name: install nextflow
+          command: |
+            curl -s https://get.nextflow.io | bash
+      - run:
+          name: test SCGS mc workflow
+          command: |
+            mkdir -p test_mc && cd test_mc
+            ../nextflow run .. -profile test_mc,docker
+          no_output_timeout: 30m
+      - run:
+          name: Check QuickBin and MultiQC results
+          command: |
+            cd test_mc
+            for sample in M1 M2; do
+              test -s "results/fcs_adaptor/${sample}/spades/${sample}.ctg1000.fasta"
+              test -s "results/binning/quickbin/${sample}/scgs_quickbin_mqc.tsv"
+              test -f "results/binning/quickbin/${sample}/scaffolds2bin.tsv"
+            done
+            test -s results/MultiQC/multiqc_report.html
+      - store_artifacts:
+          path: test_mc/results/pipeline_info
+          destination: mc/pipeline_info
+      - store_artifacts:
+          path: test_mc/results/MultiQC/multiqc_report.html
+          destination: mc/multiqc_report.html
+      - store_artifacts:
+          path: test_mc/results/binning/quickbin
+          destination: mc/quickbin
+      - store_artifacts:
+          path: test_mc/.nextflow.log
+          destination: mc/nextflow-log.txt
+
 workflows:
   test_pipeline:
     max_auto_reruns: 2
@@ -70,6 +113,12 @@ workflows:
               ignore:
                 - gh-pages
       - test_minimeta:
+          filters:
+            branches:
+              only: dev
+              ignore:
+                - gh-pages
+      - test_mc:
           filters:
             branches:
               only: dev
