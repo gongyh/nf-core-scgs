@@ -6,7 +6,7 @@
 %%metro section_x_gap: 60
 %%metro section_y_gap: 86
 %%metro legend: tr
-%%metro off_track: quast, species_heterogeneity, strain_heterogeneity, checkm, eukcc, gtdbtk
+%%metro off_track: quast, checkm, eukcc, gtdbtk
 %%metro line: bulk | bulk · Pure culture | #4C78A8
 %%metro line: sc | sc · Single-cell | #F58518
 %%metro line: mc | mc · Multi-cell | #54A24B
@@ -28,7 +28,6 @@
 %%metro marker: quickbin | square, solid
 %%metro marker: gtdbtk | square, solid
 %%metro marker: pgap | square, solid
-%%metro marker: fallback_annotation | square, solid
 %%metro marker: protein_functions | square, solid
 %%metro grid: read_preparation | 0,0
 %%metro grid: reference_analyses | 1,0
@@ -103,7 +102,7 @@ graph LR
         blobtools([BlobTools])
         taxbin([TaxBin])
         mag_bins([MAG bins])
-        
+
         _binning_input -->|mc| blobtools
         blobtools -->|mc| taxbin
         taxbin -->|mc| mag_bins
