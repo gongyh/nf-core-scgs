@@ -1,112 +1,150 @@
 %%metro style: nfcore
 %%metro animate: true
+%%metro line_order: definition
 %%metro compact_offsets: true
-%%metro section_x_gap: 20
-%%metro section_y_gap: 40
-%%metro legend: bl
-%%metro line: reference | With reference genome | #F58518
-%%metro line: assembly | Without reference genome | #54A24B
-%%metro legend_combo: reference, assembly | Read quality control
-%%metro marker_legend: circle, solid | Database-free process
-%%metro marker_legend: square, solid | Database-dependent process
+%%metro y_spacing: 43
+%%metro section_x_gap: 60
+%%metro section_y_gap: 86
+%%metro legend: tr
+%%metro off_track: quast, species_heterogeneity, strain_heterogeneity, checkm, eukcc, gtdbtk
+%%metro line: bulk | bulk · Pure culture | #4C78A8
+%%metro line: sc | sc · Single-cell | #F58518
+%%metro line: mc | mc · Multi-cell | #54A24B
+%%metro marker_legend: square, solid | Conditional step
+%%metro marker: trimgalore | square, solid
+%%metro marker: bbmap_align | square, solid
 %%metro marker: kraken | square, solid
-%%metro marker: checkm | square, solid
-%%metro marker: genomad | square, solid
+%%metro marker: qualimap | square, solid
+%%metro marker: indel | square, solid
+%%metro marker: monovar | square, solid
+%%metro marker: doubletd | square, solid
+%%metro marker: bbnorm | square, solid
+%%metro marker: decontamination | square, solid
 %%metro marker: blobtools | square, solid
-%%metro marker: acdc | square, solid
-%%metro marker: eggnog | square, solid
-%%metro marker: kofamscan | square, solid
+%%metro marker: taxbin | square, solid
+%%metro marker: metabuli | square, solid
+%%metro marker: taxvamb | square, solid
+%%metro marker: dcvbin | square, solid
+%%metro marker: quickbin | square, solid
 %%metro marker: gtdbtk | square, solid
-%%metro marker: split_checkm | square, solid
-%%metro marker: bin_gtdbtk | square, solid
+%%metro marker: pgap | square, solid
+%%metro marker: fallback_annotation | square, solid
+%%metro marker: protein_functions | square, solid
 %%metro grid: read_preparation | 0,0
-%%metro grid: assembly_stage | 1,1
-%%metro grid: reference_analyses, minimeta_stage | 1,0
+%%metro grid: reference_analyses | 1,0
+%%metro grid: assembly_stage | 0,1
+%%metro grid: mc_binning | 0,2
+%%metro grid: genome_analysis | 1,1
 
 graph LR
 
-    subgraph read_preparation [Quality control]
+    subgraph read_preparation [Read quality control]
         %%metro direction: LR
         %%metro number: 1
-        raw_reads([Raw reads])
+        reads([Raw reads])
         fastqc([FastQC])
-        trimgalore([TrimGalore])
+        trimgalore([Trim Galore])
         bbmap_align([Host removal])
-        kraken([Kraken])
-        clean_reads([Clean reads])
+        kraken([Kraken 2])
+        clean_reads([Processed reads])
 
-        raw_reads -->|reference,assembly| fastqc
-        trimgalore -->|reference,assembly| bbmap_align
-        raw_reads -->|reference,assembly| trimgalore
-        bbmap_align -->|reference,assembly| kraken
-        bbmap_align -->|reference,assembly| clean_reads
+        reads -->|bulk,sc,mc| fastqc
+        reads -->|bulk,sc,mc| trimgalore
+        trimgalore -->|bulk,sc,mc| bbmap_align
+        bbmap_align -->|bulk,sc,mc| kraken
+        bbmap_align -->|bulk,sc,mc| _processed
+        _processed -->|bulk,sc,mc| clean_reads
     end
 
-    subgraph reference_analyses [Reference-based analysis]
+    subgraph reference_analyses [Reference-based analysis (sc)]
         %%metro direction: LR
         %%metro number: 2
-        bowtie2_align([Bowtie2])
-        qualimap([QualiMap])
+        bowtie2([Bowtie2])
+        preseq([Preseq])
+        coverage([Coverage])
+        qualimap([Qualimap])
         indel([IndelRealign])
         monovar([MonoVar])
         doubletd([doubletD])
-        preseq([Preseq])
-        circlize([Coverage])
 
-        bowtie2_align -->|reference| preseq
-        bowtie2_align -->|reference| circlize
-        bowtie2_align -->|reference| qualimap
-        bowtie2_align -->|reference| indel
-        indel -->|reference| monovar
-        bowtie2_align -->|reference| doubletd
+        bowtie2 -->|sc| preseq
+        preseq -->|sc| coverage
+        coverage -->|sc| qualimap
+        bowtie2 -->|sc| indel
+        indel -->|sc| monovar
+        monovar -->|sc| doubletd
     end
 
-    subgraph assembly_stage [Assembly-based analysis]
+    subgraph assembly_stage [Per-sample genome assembly]
         %%metro direction: LR
         %%metro number: 3
         bbnorm([BBNorm])
         spades([SPAdes])
         fcsadaptor([FCS-adaptor])
-        blobtools([BlobTools])
-        acdc([ACDC])
-        checkm([CheckM])
-        prokka([Prokka])
-        gtdbtk([GTDBTk])
-        phispy([PhiSpy])
-        eggnog([eggNOG-mapper])
-        kofamscan([KofamScan])
-        genomad([geNomad])
+        decontamination([MDMcleaner/FCS-GX])
         quast([QUAST])
+        contigs([Cleaned contigs])
 
-        bbnorm -->|assembly| spades
-        spades -->|assembly| fcsadaptor
-        fcsadaptor -->|assembly| gtdbtk
-        fcsadaptor -->|assembly| genomad
-        fcsadaptor -->|assembly| checkm
-        fcsadaptor -->|assembly| quast
-        fcsadaptor -->|assembly| acdc
-        fcsadaptor -->|assembly| blobtools
-        fcsadaptor -->|assembly| prokka
-        prokka -->|assembly| phispy
-        prokka -->|assembly| eggnog
-        prokka -->|assembly| kofamscan
+        bbnorm -->|bulk,sc,mc| spades
+        spades -->|bulk,sc,mc| fcsadaptor
+        fcsadaptor -->|mc| contigs
+        fcsadaptor -->|bulk,sc| decontamination
+        decontamination -->|bulk,sc| contigs
+        contigs -->|bulk,sc| quast
     end
 
-    subgraph minimeta_stage [Minimeta analysis]
-        %%metro direction: BT
+    subgraph mc_binning [Mini-metagenome binning (mc)]
+        %%metro direction: LR
+        %%metro number: 5
+        quickbin([QuickBin])
+        metabuli([Metabuli])
+        taxvamb([TaxVAMB])
+        dcvbin([DCVBin])
+        blobtools([BlobTools])
+        taxbin([TaxBin])
+        mag_bins([MAG bins])
+        
+        _binning_input -->|mc| blobtools
+        blobtools -->|mc| taxbin
+        taxbin -->|mc| mag_bins
+        _binning_input -->|mc| _t1
+        _t1 -->|mc| dcvbin
+        _binning_input -->|mc| _t2
+        _t2 -->|mc| quickbin
+        _binning_input -->|mc| metabuli
+        metabuli -->|mc| taxvamb
+        quickbin -->|mc| mag_bins
+        dcvbin -->|mc| mag_bins
+        taxvamb -->|mc| mag_bins
+    end
+
+    subgraph genome_analysis [Genome quality and annotation]
+        %%metro direction: LR
         %%metro number: 4
-        split([SplitByTaxa])
-        split_checkm([CheckM])
-        bin_gtdbtk([GTDBTk])
-        species([speciesLvlHet])
-        strains([strainLvlHet])
+        _assemblies([Genome])
+        prokaryotic_genomes([Prokaryotic])
+        eukaryotic_genomes([Eukaryotic])
+        checkm([CheckM])
+        eukcc([EukCC])
+        gtdbtk([GTDB-Tk])
+        pgap([PGAP / Bakta / Prokka])
+        augustus([AUGUSTUS])
+        protein_functions([GO / KEGG])
 
-        split -->|assembly| split_checkm
-        split_checkm -->|assembly| bin_gtdbtk
-        bin_gtdbtk -->|assembly| species
-        species -->|assembly| strains
+        _assemblies -->|bulk,sc,mc| prokaryotic_genomes
+        _assemblies -->|bulk,sc,mc| eukaryotic_genomes
+        prokaryotic_genomes -->|bulk,sc,mc| checkm
+        eukaryotic_genomes -->|bulk,sc,mc| eukcc
+        eukaryotic_genomes -->|bulk,sc,mc| augustus
+        checkm -->|bulk,sc,mc| gtdbtk
+        prokaryotic_genomes -->|bulk,sc,mc| pgap
+        pgap -->|bulk,sc,mc| _proteins
+        augustus -->|bulk,sc,mc| _proteins
+        _proteins -->|bulk,sc,mc| protein_functions
     end
 
-    clean_reads -->|reference| bowtie2_align
-    clean_reads -->|assembly| bbnorm
-    blobtools -->|assembly| split
+    clean_reads -->|sc| bowtie2
+    clean_reads -->|bulk,sc,mc| bbnorm
+    contigs -->|mc| _binning_input
+    contigs -->|bulk,sc| _assemblies
+    mag_bins -->|mc| _assemblies
