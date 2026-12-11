@@ -331,8 +331,10 @@ for the required taxonomy inputs, thresholds, and examples for both workflows.
 
 Both workflows pick the first available annotator for each prokaryotic genome
 in the order PGAP, Bakta, Prokka. SCGS annotates the cleaned assembly, or the
-bacterial bins that pass the quality filters in `mc` mode. SCGS uses
-AUGUSTUS in the eukaryotic branch. MINIMETA annotates the final DAS Tool bins.
+bacterial bins that pass the quality filters in `mc` mode. SCGS uses Helixer
+when `--helixer-model-file` is supplied, then MetaEuk when `--metaeuk_db` is
+supplied, and otherwise Augustus. Configure the Augustus species model with
+`--augustus_species`. MINIMETA annotates the final DAS Tool bins.
 KOfam and EggNOG use the selected annotator's proteins when configured.
 
 - **PGAP** requires its annotation and TaxCheck reference data. Prepare both

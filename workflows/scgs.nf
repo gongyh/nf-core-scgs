@@ -106,6 +106,8 @@ def helpMessage() {
     --bulk_abundance <path>       Optional Sylph bulk relative-abundance TSV (requires mc mode and GTDB-Tk)
     --bulk_top_n <int>            Maximum rank for bulk dominance (default: 10)
     --bulk_min_abundance_pct <number>  Minimum relative abundance percentage for dominance (default: 1.0)
+    --helixer-model-file <path>   Helixer model file for highest-priority eukaryotic prediction
+    --metaeuk_db <path>           MetaEuk protein FASTA or MMseqs2 database for eukaryotic prediction
     --augustus_species <name>     Augustus species (default: saccharomyces)
 
     Output and execution:
@@ -235,6 +237,8 @@ include { UNIOP                 } from '../modules/local/uniop'
 include { PROMPREDICT           } from '../modules/local/prompredict'
 include { PHISPY                } from '../modules/local/phispy'
 include { AUGUSTUS              } from '../modules/local/augustus'
+include { METAEUK               } from '../modules/local/metaeuk'
+include { HELIXER               } from '../modules/local/helixer'
 include { EUKCC                 } from '../modules/local/eukcc'
 include { EGGNOG                } from '../modules/local/eggnog'
 include { KOFAMSCAN; KOFAMSCAN as KOFAMSCAN_FOR_SPLIT } from '../modules/local/kofamscan'
@@ -313,6 +317,8 @@ params.genus = null
 params.evalue = 1e-25
 params.blockSize = 2.0
 params.genusName = null
+params.'helixer-model-file' = null
+params.metaeuk_db = null
 params.augustus_species = "saccharomyces"
 params.pointfinder_species = "escherichia_coli"
 params.split_bac_level = "genus"
@@ -478,6 +484,24 @@ if (params.uniprot_db) {
     if ( !uniprot_db.exists() ) exit 1, "Uniprot proteomes database not found: ${params.uniprot_db}"
 } else {
     uniprot_db = file("/dev/null")
+}
+
+// Prefer MetaEuk when its protein FASTA or MMseqs2 database is available.
+helixer_model = false
+metaeuk_db = false
+gene_predictor = 'augustus'
+if (params.'helixer-model-file') {
+    helixer_model = file(params.'helixer-model-file', glob: false)
+    if (!helixer_model.exists() || !helixer_model.isFile()) {
+        exit 1, "Helixer model file not found: ${params.'helixer-model-file'}"
+    }
+    gene_predictor = 'helixer'
+} else if (params.metaeuk_db) {
+    metaeuk_db = file(params.metaeuk_db, glob: false)
+    if (!metaeuk_db.exists() || (!metaeuk_db.isFile() && !metaeuk_db.isDirectory())) {
+        exit 1, "MetaEuk database must be a FASTA file or directory: ${params.metaeuk_db}"
+    }
+    gene_predictor = 'metaeuk'
 }
 
 //uniprot_taxids
@@ -691,8 +715,9 @@ summary = [:]
     if (ass) {
         if (bulk_mode) summary['Bulk assembly mode'] = bulk_ass_mode
         if (!mc_mode || taxbin_enabled || euk) {
-            summary['Genome annotation'] = sag_auto_decontam ? "By SAG domain (AUGUSTUS or ${annotation_options.summary})" :
-                (euk ? 'AUGUSTUS' : annotation_options.summary)
+            def predictor_label = gene_predictor == 'helixer' ? 'Helixer' : (gene_predictor == 'metaeuk' ? 'MetaEuk' : 'AUGUSTUS')
+            summary['Genome annotation'] = sag_auto_decontam ? "By SAG domain (${predictor_label} or ${annotation_options.summary})" :
+                (euk ? predictor_label : annotation_options.summary)
         }
     }
     if (mdmcleaner_db) summary['MDMcleaner database'] = mdmcleaner_db
@@ -1298,10 +1323,26 @@ summary = [:]
     faa = channel.empty()
     ch_multiqc_prokka = channel.empty()
     if (euk || sag_auto_decontam) {
-        augustus = AUGUSTUS(eukaryotic_ctg)
-        ch_multiqc_files = ch_multiqc_files.mix(augustus.map { result -> result.mqc })
-        ch_published = ch_published.mix(augustus.map { result -> [destination: 'augustus', files: [result.faa, result.out_put]] })
-        faa = augustus.map { result -> tuple(result.meta, result.faa) }
+        if (gene_predictor == 'helixer') {
+            helixer = HELIXER(
+                eukaryotic_ctg,
+                helixer_model,
+                file("$baseDir/bin/gff_to_faa.py", checkIfExists: true)
+            )
+            ch_multiqc_files = ch_multiqc_files.mix(helixer.map { result -> result.mqc })
+            ch_published = ch_published.mix(helixer.map { result -> [destination: 'helixer', files: [result.faa, result.gff, result.out_put]] })
+            faa = helixer.map { result -> tuple(result.meta, result.faa) }
+        } else if (gene_predictor == 'metaeuk') {
+            metaeuk = METAEUK(eukaryotic_ctg, metaeuk_db)
+            ch_multiqc_files = ch_multiqc_files.mix(metaeuk.map { result -> result.mqc })
+            ch_published = ch_published.mix(metaeuk.map { result -> [destination: 'metaeuk', files: [result.faa, result.out_put]] })
+            faa = metaeuk.map { result -> tuple(result.meta, result.faa) }
+        } else {
+            augustus = AUGUSTUS(eukaryotic_ctg)
+            ch_multiqc_files = ch_multiqc_files.mix(augustus.map { result -> result.mqc })
+            ch_published = ch_published.mix(augustus.map { result -> [destination: 'augustus', files: [result.faa, result.out_put]] })
+            faa = augustus.map { result -> tuple(result.meta, result.faa) }
+        }
         if (!mc_mode) {
             eukcc = EUKCC(eukaryotic_ctg, eukcc_db)
             ch_multiqc_files = ch_multiqc_files.mix(eukcc.map { result -> result.mqc })

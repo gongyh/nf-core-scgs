@@ -587,6 +587,16 @@
                     "type": "string",
                     "description": "kofam_kolist file"
                 },
+                "helixer-model-file": {
+                    "type": "string",
+                    "format": "file-path",
+                    "description": "Helixer model file used for highest-priority eukaryotic gene prediction"
+                },
+                "metaeuk_db": {
+                    "type": "string",
+                    "format": "file-path",
+                    "description": "Protein FASTA or MMseqs2 protein database used by MetaEuk for eukaryotic gene prediction"
+                },
                 "augustus_species": {
                     "type": "string",
                     "description": "Species name for Augustus"

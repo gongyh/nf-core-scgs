@@ -12,6 +12,14 @@
 
 - [FastQC](https://www.bioinformatics.babraham.ac.uk/projects/fastqc/)
 
+- [MetaEuk](https://github.com/soedinglab/metaeuk)
+
+  > Levy Karin E, Mirdita M, Söding J. MetaEuk—sensitive, high-throughput gene discovery and annotation for large-scale eukaryotic metagenomics. Microbiome. 2020;8:48. doi: 10.1186/s40168-020-00808-x.
+
+- [Helixer](https://github.com/usadellab/Helixer)
+
+  > Holst F, Bolger AM, Kindel F, et al. Helixer: ab initio prediction of primary eukaryotic gene models combining deep learning and a hidden Markov model. Nat Methods. 2025. doi: 10.1038/s41592-025-02939-1.
+
 - [MultiQC](https://pubmed.ncbi.nlm.nih.gov/27312411/)
   > Ewels P, Magnusson M, Lundin S, Käller M. MultiQC: summarize analysis results for multiple tools and samples in a single report. Bioinformatics. 2016 Oct 1;32(19):3047-8. doi: 10.1093/bioinformatics/btw354. Epub 2016 Jun 16. PubMed PMID: 27312411; PubMed Central PMCID: PMC5039924.
 

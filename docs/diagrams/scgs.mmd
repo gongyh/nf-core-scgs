@@ -127,18 +127,18 @@ graph LR
         eukcc([EukCC])
         gtdbtk([GTDB-Tk])
         pgap([PGAP / Bakta / Prokka])
-        augustus([AUGUSTUS])
+        metaeuk([Helixer / MetaEuk / Augustus])
         protein_functions([GO / KEGG])
 
         _assemblies -->|bulk,sc,mc| prokaryotic_genomes
         _assemblies -->|bulk,sc,mc| eukaryotic_genomes
         prokaryotic_genomes -->|bulk,sc,mc| checkm
         eukaryotic_genomes -->|bulk,sc,mc| eukcc
-        eukaryotic_genomes -->|bulk,sc,mc| augustus
+        eukaryotic_genomes -->|bulk,sc,mc| metaeuk
         checkm -->|bulk,sc,mc| gtdbtk
         prokaryotic_genomes -->|bulk,sc,mc| pgap
         pgap -->|bulk,sc,mc| _proteins
-        augustus -->|bulk,sc,mc| _proteins
+        metaeuk -->|bulk,sc,mc| _proteins
         _proteins -->|bulk,sc,mc| protein_functions
     end
 

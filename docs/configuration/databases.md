@@ -165,6 +165,8 @@ must obtain and configure the following independently when needed:
 | Resource                                      | Parameter                          | Used for                         |
 | --------------------------------------------- | ---------------------------------- | -------------------------------- |
 | UniProt protein database and taxonomy mapping | `--uniprot_db`, `--uniprot_taxids` | DIAMOND and BlobTools annotation |
+| Helixer model file | `--helixer-model-file` | Highest-priority eukaryotic gene prediction in SCGS |
+| MetaEuk protein database | `--metaeuk_db` | Eukaryotic gene prediction in SCGS |
 | Trusted protein FASTA                         | `--prokka_proteins`                | Prokka or Bakta annotation       |
 | MGPG database                                 | `--mgpg_db`                        | Pangenome analysis               |
 
