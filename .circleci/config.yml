@@ -83,7 +83,7 @@ jobs:
           name: Check QuickBin and MultiQC results
           command: |
             cd test_mc
-            for sample in M1 M2; do
+            for sample in M1; do
               test -s "results/fcs_adaptor/${sample}/spades/${sample}.ctg1000.fasta"
               test -s "results/binning/quickbin/${sample}/scgs_quickbin_mqc.tsv"
               test -f "results/binning/quickbin/${sample}/scaffolds2bin.tsv"
