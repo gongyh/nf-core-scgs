@@ -39,7 +39,7 @@ process MC_BIN_COLLECT {
         find prok_files -type f -name '*.tsv' -exec cp {} prok_assignments/ \\;
     fi
 
-    ${MultiqcTable.header('scgs_mc_domain', 'SCGS mc Bin Domains', 'Sample\tMethod\tBin\tRaw domain\tDomain\tTotal bases (bp)')} 
+    ${MultiqcTable.header('scgs_mc_domain', 'SCGS mc Bin Domains', 'Sample\tMethod\tBin\tRaw domain\tDomain\tTotal bases (bp)')}
     awk -F '\\t' -v sample=${MultiqcTable.rowLabel(meta.id.toString())} \\
         'NR > 1 { print sample "\\t" \$1 "\\t" \$2 "\\t" \$3 "\\t" \$4 "\\t" \$9 }' domains.tsv \\
         >> scgs_mc_domain_mqc.tsv

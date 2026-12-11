@@ -33,7 +33,7 @@ process MC_SKANI_DEREP {
         --clusters skani_clusters.tsv \\
         --representatives skani_representatives
 
-    ${MultiqcTable.header('scgs_mc_skani', 'SCGS mc Eukaryotic Bin Dereplication', 'Sample\tEukaryotic bins\tRepresentatives\tClusters\tANI threshold')} 
+    ${MultiqcTable.header('scgs_mc_skani', 'SCGS mc Eukaryotic Bin Dereplication', 'Sample\tEukaryotic bins\tRepresentatives\tClusters\tANI threshold')}
     printf '%s\\t%d\\t%d\\t%d\\t95\\n' ${MultiqcTable.rowLabel(meta.id.toString())} \\
         \${#bins[@]} \"\$(find skani_representatives -type f -name '*.fasta' | wc -l)\" \\
         \"\$(tail -n +2 skani_clusters.tsv | cut -f1 | sort -u | wc -l)\" \\

@@ -49,7 +49,7 @@ process MC_DAS_TOOL {
         fi
     fi
 
-    ${MultiqcTable.header('scgs_mc_das_tool', 'SCGS mc Prokaryotic DAS Tool Bins', 'Sample\tBin\tContigs\tAssembly size (bp)')} 
+    ${MultiqcTable.header('scgs_mc_das_tool', 'SCGS mc Prokaryotic DAS Tool Bins', 'Sample\tBin\tContigs\tAssembly size (bp)')}
     for bin in das_tool_bins/*.fa; do
         [ -f \"\$bin\" ] || continue
         name=\$(basename \"\$bin\" .fa)
