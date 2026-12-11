@@ -587,7 +587,7 @@
                     "type": "string",
                     "description": "kofam_kolist file"
                 },
-                "helixer-model-file": {
+                "helixer_modle_file": {
                     "type": "string",
                     "format": "file-path",
                     "description": "Helixer model file used for highest-priority eukaryotic gene prediction"

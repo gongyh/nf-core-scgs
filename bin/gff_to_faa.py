@@ -59,8 +59,10 @@ def reverse_complement(sequence):
 
 def translate(sequence):
     sequence = sequence[: len(sequence) - len(sequence) % 3]
-    protein = "".join(CODON_TABLE.get(sequence[index:index + 3], "X")
-                       for index in range(0, len(sequence), 3))
+    protein = "".join(
+        CODON_TABLE.get(sequence[index:index + 3], "X")
+        for index in range(0, len(sequence), 3)
+    )
     return protein.rstrip("*")
 
 

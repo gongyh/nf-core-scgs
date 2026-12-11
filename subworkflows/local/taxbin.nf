@@ -60,6 +60,7 @@ workflow TAXBIN {
 
     emit:
     genomes = passing_prokaryotes
+    binning = assigned.map { result -> tuple(result.meta, result.bins, result.assignments) }
     mqc = report.map { result -> result.mqc }
     published = published_results
 }

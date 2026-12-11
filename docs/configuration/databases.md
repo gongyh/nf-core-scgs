@@ -162,13 +162,13 @@ trigger their associated analysis steps.
 The preparation workflow does not download every optional SCGS resource. You
 must obtain and configure the following independently when needed:
 
-| Resource                                      | Parameter                          | Used for                         |
-| --------------------------------------------- | ---------------------------------- | -------------------------------- |
-| UniProt protein database and taxonomy mapping | `--uniprot_db`, `--uniprot_taxids` | DIAMOND and BlobTools annotation |
-| Helixer model file | `--helixer-model-file` | Highest-priority eukaryotic gene prediction in SCGS |
-| MetaEuk protein database | `--metaeuk_db` | Eukaryotic gene prediction in SCGS |
-| Trusted protein FASTA                         | `--prokka_proteins`                | Prokka or Bakta annotation       |
-| MGPG database                                 | `--mgpg_db`                        | Pangenome analysis               |
+| Resource                                      | Parameter                          | Used for                                            |
+| --------------------------------------------- | ---------------------------------- | --------------------------------------------------- |
+| UniProt protein database and taxonomy mapping | `--uniprot_db`, `--uniprot_taxids` | DIAMOND and BlobTools annotation                    |
+| Helixer model file                            | `--helixer_modle_file`             | Highest-priority eukaryotic gene prediction in SCGS |
+| MetaEuk protein database                      | `--metaeuk_db`                     | Eukaryotic gene prediction in SCGS                  |
+| Trusted protein FASTA                         | `--prokka_proteins`                | Prokka or Bakta annotation                          |
+| MGPG database                                 | `--mgpg_db`                        | Pangenome analysis                                  |
 
 See the [SCGS usage guide](../usage.md) and the
 [MINIMETA workflow guide](../../MINIMETA.md) for the analysis options that

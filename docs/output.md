@@ -15,6 +15,7 @@ and processes data using the following steps:
 - [TaxVAMB](#taxvamb) - optional binning using sequence and taxonomy in SCGS `mc` mode
 - [DCVBin](#dcvbin) - optional sequence-based binning in SCGS `mc` mode
 - [QuickBin](#quickbin) - optional flat-mode binning in SCGS `mc` mode
+- [SCGS mc domain split and integration](#scgs-mc-domain-split-and-integration) - domain-aware eukaryotic dereplication and prokaryotic consensus bins
 - [MultiQC](#multiqc) - aggregate report, describing results of the whole pipeline
 
 ## TaxBin
@@ -56,6 +57,24 @@ With `--mode mc --quickbin`, SCGS writes each sample's results under
 and `scaffolds2bin.tsv` maps each binned contig ID to its bin ID. The
 QuickBin Binning table in MultiQC reports bin and binned-contig counts
 for each sample, including samples with zero bins.
+
+## SCGS mc domain split and integration
+
+When SCGS runs in `mc` mode, bins from each available binner are classified
+with the same Whokaryote and Tiara-integrated rule used by
+`--sag_auto_decontam`. A bin is eukaryotic when eukaryotic predictions cover
+at least 70% of its bases. Bins in every other category are treated as
+prokaryotic for integration.
+
+- `binning/mc_domain/<sample>/` contains `domains.tsv`, the split eukaryotic
+  bins, and the prokaryotic assignment tables.
+- `binning/mc_eukaryotic/<sample>/` contains skANI results and one
+  representative per 95% ANI cluster.
+- `binning/mc_das_tool/<sample>/` contains the DAS Tool consensus bins built
+  from the prokaryotic assignments of the available binners.
+
+The consensus prokaryotic bins feed the downstream GTDB-Tk and prokaryotic
+annotation steps in `mc` mode.
 
 ## Bulk species dominance
 

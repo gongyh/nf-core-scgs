@@ -106,7 +106,7 @@ def helpMessage() {
     --bulk_abundance <path>       Optional Sylph bulk relative-abundance TSV (requires mc mode and GTDB-Tk)
     --bulk_top_n <int>            Maximum rank for bulk dominance (default: 10)
     --bulk_min_abundance_pct <number>  Minimum relative abundance percentage for dominance (default: 1.0)
-    --helixer-model-file <path>   Helixer model file for highest-priority eukaryotic prediction
+    --helixer_modle_file <path>   Helixer model file for highest-priority eukaryotic prediction
     --metaeuk_db <path>           MetaEuk protein FASTA or MMseqs2 database for eukaryotic prediction
     --augustus_species <name>     Augustus species (default: saccharomyces)
 
@@ -260,6 +260,10 @@ include { FILTER_CONTIGS        } from '../modules/local/filter_contigs'
 include { TAXVAMB_SEQUENCE     } from '../modules/local/taxvamb_sequence'
 include { QUICKBIN             } from '../modules/local/quickbin'
 include { METABULI_CONTIG_TAXONOMY } from '../subworkflows/local/metabuli_contig_taxonomy'
+include { MC_BIN_DOMAIN        } from '../modules/local/mc_bin_domain'
+include { MC_BIN_COLLECT       } from '../modules/local/mc_bin_collect'
+include { MC_SKANI_DEREP       } from '../modules/local/mc_skani_derep'
+include { MC_DAS_TOOL          } from '../modules/local/mc_das_tool'
 
 workflow SCGS {
     main:
@@ -317,7 +321,7 @@ params.genus = null
 params.evalue = 1e-25
 params.blockSize = 2.0
 params.genusName = null
-params.'helixer-model-file' = null
+if (!params.containsKey('helixer_modle_file')) params.helixer_modle_file = null
 params.metaeuk_db = null
 params.augustus_species = "saccharomyces"
 params.pointfinder_species = "escherichia_coli"
@@ -490,10 +494,10 @@ if (params.uniprot_db) {
 helixer_model = false
 metaeuk_db = false
 gene_predictor = 'augustus'
-if (params.'helixer-model-file') {
-    helixer_model = file(params.'helixer-model-file', glob: false)
+if (params.helixer_modle_file) {
+    helixer_model = file(params.helixer_modle_file, glob: false)
     if (!helixer_model.exists() || !helixer_model.isFile()) {
-        exit 1, "Helixer model file not found: ${params.'helixer-model-file'}"
+        exit 1, "Helixer model file not found: ${params.helixer_modle_file}"
     }
     gene_predictor = 'helixer'
 } else if (params.metaeuk_db) {
@@ -1259,12 +1263,16 @@ summary = [:]
 
     ch_multiqc_gtdb = channel.empty()
     final_genomes = mc_mode ? channel.empty() : prokaryotic_ctg
+    mc_binning_inputs = channel.empty()
     if (taxbin_enabled) {
         TAXBIN(ctg1000, contig_taxonomy, prokka_for_split, kofam_for_split,
             params.split_bac_level, params.split_euk_level, eukcc_db)
         final_genomes = TAXBIN.out.genomes
         ch_multiqc_files = ch_multiqc_files.mix(TAXBIN.out.mqc)
         ch_published = ch_published.mix(TAXBIN.out.published)
+        mc_binning_inputs = mc_binning_inputs.mix(
+            TAXBIN.out.binning.map { meta, bins, _assignments -> tuple(meta, 'TaxBin', bins) }
+        )
     }
     if (dcvbin_enabled) {
         dcvbin_contigs = FILTER_CONTIGS(ctg1000, 2000)
@@ -1276,6 +1284,9 @@ summary = [:]
         )
         ch_multiqc_files = ch_multiqc_files.mix(dcvbin.mqc_tsv.map { _meta, tsv -> tsv })
         ch_published = ch_published.mix(dcvbin.published)
+        mc_binning_inputs = mc_binning_inputs.mix(
+            dcvbin.bins_dir.map { meta, bins -> tuple(meta, 'DCVBin', bins) }
+        )
     }
     if (taxvamb_enabled) {
         METABULI_CONTIG_TAXONOMY(ctg1000, mc_binning.metabuli_db)
@@ -1290,6 +1301,9 @@ summary = [:]
             METABULI_CONTIG_TAXONOMY.out.published,
             taxvamb.map { result -> [destination: 'binning/taxvamb', files: [result.results]] }
         )
+        mc_binning_inputs = mc_binning_inputs.mix(
+            taxvamb.map { result -> tuple(result.meta, 'TaxVAMB', result.results) }
+        )
     }
 
     if (quickbin_enabled) {
@@ -1298,10 +1312,68 @@ summary = [:]
         ch_published = ch_published.mix(quickbin.map { result ->
             [destination: "binning/quickbin/${result.meta.id}", files: [result.bins, result.assignments, result.mqc_tsv]]
         })
+        mc_binning_inputs = mc_binning_inputs.mix(
+            quickbin.map { result -> tuple(result.meta, 'QuickBin', result.bins) }
+        )
+    }
+
+    mc_das_enabled = false
+    if (mc_mode) {
+        mc_das_enabled = true
+        mc_domain = MC_BIN_DOMAIN(
+            mc_binning_inputs,
+            file("${projectDir}/bin/classify_mc_bins.py", checkIfExists: true)
+        )
+        mc_grouped = mc_domain
+            .map { result ->
+                tuple(result.meta.id.toString(), result.meta, result.domain, result.euk_bins, result.prok_assignments)
+            }
+            .groupTuple(by: 0)
+        mc_collect_input = mc_grouped.map { _id, metas, domains, euk_bins, prok_assignments ->
+            tuple(metas[0], domains, euk_bins, prok_assignments)
+        }
+        mc_collected = MC_BIN_COLLECT(mc_collect_input)
+        mc_skani = MC_SKANI_DEREP(
+            mc_collected.map { result -> tuple(result.meta, result.euk_bins) },
+            file("${projectDir}/bin/skani_dereplicate.py", checkIfExists: true)
+        )
+        mc_das_input = mc_collected
+            .map { result ->
+                tuple(result.meta.id.toString(), result.meta, result.prok_assignments)
+            }
+            .join(
+                ctg1000.map { meta, assembly -> tuple(meta.id.toString(), assembly) },
+                failOnMismatch: true
+            )
+            .map { _id, meta, prok_assignments, assembly -> tuple(meta, assembly, prok_assignments) }
+        mc_das = MC_DAS_TOOL(mc_das_input)
+
+        ch_multiqc_files = ch_multiqc_files.mix(
+            mc_collected.map { result -> result.mqc },
+            mc_skani.map { result -> result.mqc },
+            mc_das.map { result -> result.mqc }
+        )
+        ch_published = ch_published.mix(
+            mc_collected.map { result ->
+                [destination: "binning/mc_domain/${result.meta.id}", files: [result.euk_bins, result.prok_assignments, result.domains]]
+            },
+            mc_skani.map { result ->
+                [destination: "binning/mc_eukaryotic/${result.meta.id}", files: [result.representatives, result.clusters, result.skani]]
+            },
+            mc_das.map { result ->
+                [destination: "binning/mc_das_tool/${result.meta.id}", files: result.bins]
+            }
+        )
+        final_genomes = mc_das
+            .map { result -> tuple(result.meta, result.bins) }
+            .flatMap { meta, bins ->
+                file(bins).listFiles().findAll { entry -> entry.name.endsWith('.fa') }
+                    .collect { genome_bin -> tuple(meta, genome_bin) }
+            }
     }
 
     ch_annotation_taxa = channel.empty()
-    if (gtdb_enabled && (taxbin_enabled || (!mc_mode && annotation_options.pgap && gtdb.isDirectory()))) {
+    if (gtdb_enabled && (mc_das_enabled || (!mc_mode && annotation_options.pgap && gtdb.isDirectory()))) {
         ch_final_fastas = final_genomes.map { _meta, genome_fasta -> genome_fasta }.toList()
             .filter { fastas -> !fastas.isEmpty() }.map { fastas -> fastas.toSet() }
         gtdbtk = GTDBTK(ch_final_fastas, gtdb)
@@ -1349,7 +1421,7 @@ summary = [:]
             ch_published = ch_published.mix(eukcc.map { result -> [destination: 'eukcc', files: [result.out_put]] })
         }
     }
-    if (ass && !euk && (!mc_mode || taxbin_enabled)) {
+    if (ass && !euk && (!mc_mode || mc_das_enabled)) {
         ANNOTATE_PROKARYOTIC_GENOMES(final_genomes, ch_annotation_taxa.toList(), annotation_options)
         ch_published = ch_published.mix(ANNOTATE_PROKARYOTIC_GENOMES.out.published)
         faa = faa.mix(ANNOTATE_PROKARYOTIC_GENOMES.out.proteins)

@@ -111,6 +111,12 @@ bins and reports `no_estimate`. The binning rank defaults to genus and can
 be set with `--split_bac_level` and `--split_euk_level`.
 [TaxBin outputs](output.md#taxbin)
 
+After the available `mc` binners finish, SCGS applies the `--sag_auto_decontam`
+domain rule to every bin. Eukaryotic bins are dereplicated across binners with
+skANI at 95% ANI, while all remaining bins are integrated with DAS Tool. The
+DAS Tool consensus bins are used for downstream prokaryotic annotation and
+GTDB-Tk classification.
+
 ```bash
 nextflow run . -profile base,docker --reads '*_R{1,2}.fastq.gz' \
     --mode mc --nt_db /path/to/nt_db --blob_db /path/to/nodesDB.txt \
@@ -332,7 +338,7 @@ for the required taxonomy inputs, thresholds, and examples for both workflows.
 Both workflows pick the first available annotator for each prokaryotic genome
 in the order PGAP, Bakta, Prokka. SCGS annotates the cleaned assembly, or the
 bacterial bins that pass the quality filters in `mc` mode. SCGS uses Helixer
-when `--helixer-model-file` is supplied, then MetaEuk when `--metaeuk_db` is
+when `--helixer_modle_file` is supplied, then MetaEuk when `--metaeuk_db` is
 supplied, and otherwise Augustus. Configure the Augustus species model with
 `--augustus_species`. MINIMETA annotates the final DAS Tool bins.
 KOfam and EggNOG use the selected annotator's proteins when configured.
