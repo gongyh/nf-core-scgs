@@ -4,8 +4,8 @@ process MC_SKANI_DEREP {
     tag "${meta.id}"
     label 'process_medium'
 
-    conda 'bioconda::skani=0.2.2'
-    container 'quay.io/biocontainers/skani:0.2.2--h919a2d8_1'
+    conda 'bioconda::skani=0.2.2 conda-forge::python=3.11'
+    container 'quay.io/biocontainers/skder:1.3.8--py311h3cb736e_1'
 
     input:
     tuple(meta: Map, euk_bins: Path)
