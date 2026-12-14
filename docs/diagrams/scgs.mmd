@@ -102,19 +102,31 @@ graph LR
         blobtools([BlobTools])
         taxbin([TaxBin])
         mag_bins([MAG bins])
+        prok_bins([Prokaryotic])
+        euk_bins([Eukaryotic])
+        das_tool([DAS_Tool])
+        skani([skANI_deRep])
 
         _binning_input -->|mc| blobtools
         blobtools -->|mc| taxbin
-        taxbin -->|mc| mag_bins
+        taxbin -->|mc| prok_bins
         _binning_input -->|mc| _t1
         _t1 -->|mc| dcvbin
         _binning_input -->|mc| _t2
         _t2 -->|mc| quickbin
         _binning_input -->|mc| metabuli
         metabuli -->|mc| taxvamb
-        quickbin -->|mc| mag_bins
-        dcvbin -->|mc| mag_bins
-        taxvamb -->|mc| mag_bins
+        quickbin -->|mc| prok_bins
+        dcvbin -->|mc| prok_bins
+        taxvamb -->|mc| prok_bins
+        taxbin -->|mc| euk_bins
+        quickbin -->|mc| euk_bins
+        dcvbin -->|mc| euk_bins
+        taxvamb -->|mc| euk_bins
+        prok_bins -->|mc| das_tool
+        euk_bins -->|mc| skani
+        das_tool -->|mc| mag_bins
+        skani --> |mc| mag_bins
     end
 
     subgraph genome_analysis [Genome quality and annotation]
