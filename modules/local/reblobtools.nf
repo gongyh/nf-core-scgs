@@ -14,7 +14,7 @@ process REBLOBTOOLS {
     db: Path
 
     output:
-    record(meta: meta, tax: file("*/*.blobDB*table.txt"), contigs: file("*.fasta", includeInputs: true), tax_split: file("*", type: "dir"))
+    record(meta: meta, tax: file("*/*.blobDB*table.txt"), contigs: file("*.fasta", includeInputs: true), tax_split: file("*", type: "dir"), mqc: file('scgs_blobtools_mqc.tsv'))
     topic:
     file("versions.yml") >> 'versions'
 
@@ -36,6 +36,28 @@ process REBLOBTOOLS {
     blobtools plot -i ${prefix}/${prefix}.blobDB.json --filelabel --notitle -l 200 -r family --format png -o ${prefix}/
     blobtools plot -i ${prefix}/${prefix}.blobDB.json --filelabel --notitle -l 200 -r genus --format png -o ${prefix}/
     blobtools plot -i ${prefix}/${prefix}.blobDB.json --filelabel --notitle -l 200 -r species --format png -o ${prefix}/
+
+    ${MultiqcTable.header('scgs_blobtools', 'BlobTools Contig Taxonomy', 'Sample and phylum\tContigs\tAssembly size (bp)')}
+    awk -F '\\t' -v sample=${MultiqcTable.quote(meta.id.toString())} '
+        /^##/ { next }
+        /^# / {
+            for (i = 1; i <= NF; i++) {
+                if (\$i == "length") length_col = i
+                if (\$i == "phylum" || \$i ~ /^phylum[.]t[.]/) phylum_col = i
+            }
+            next
+        }
+        length_col && phylum_col && NF >= length_col && NF >= phylum_col {
+            phylum = \$phylum_col == "" ? "Unassigned" : \$phylum_col
+            contigs[phylum]++
+            bases[phylum] += \$length_col
+        }
+        END {
+            for (phylum in contigs) {
+                printf "%s | %s\\t%d\\t%.0f\\n", sample, phylum, contigs[phylum], bases[phylum]
+            }
+        }
+    ' "${prefix}"/*.blobDB*table.txt | LC_ALL=C sort >> scgs_blobtools_mqc.tsv
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

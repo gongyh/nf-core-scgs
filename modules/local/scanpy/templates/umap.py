@@ -1478,6 +1478,13 @@ adata.obsm["X_umap"] = np.round(adata.obsm["X_umap"], 10)
 adata.write_h5ad(f"umap.h5ad")
 df = pd.DataFrame(adata.obsm["X_umap"], index=adata.obs_names)
 df.to_pickle(f"umap.pkl")
+df.rename(columns={0: "Dim1", 1: "Dim2"}).to_csv("umap_coordinates.tsv", sep="\\t", index_label="Name")
+with open("scgs_umap_mqc.tsv", "w", encoding="utf-8") as report:
+    report.write(
+        "# id: scgs_umap\\n# section_name: Kraken2 Taxonomy UMAP\\n# plot_type: scatter\\n"
+        "# pconfig:\\n#   id: scgs_umap_scatter\\n#   xlab: Dimension 1\\n#   ylab: Dimension 2\\n"
+    )
+    df.to_csv(report, sep="\\t", header=False)
 
 # Plot clusters
 sc.pl.umap(adata, color="sample_genus", groups=top30_genus, ncols=1, title="UMAP (Genus)", save=".pdf")

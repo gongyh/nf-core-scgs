@@ -18,46 +18,23 @@ with open(args.cluster_num, "r", encoding="UTF-8") as f:
     number = int(f.read().strip())
 feature_path = args.vaefeatures_dir # 特征路径
 
-# # 创建k-means模型
-kmeans = KMeans(n_clusters=number,n_init=50)
-
- # 加载特征数据
 feature_data = np.load(feature_path)
+with open(args.fasta_dir) as fasta:
+    records = list(SeqIO.parse(fasta, "fasta"))
+if len(records) == 0 or len(feature_data) != len(records):
+    raise ValueError("DCVBin requires one feature row per FASTA contig")
 
-# # 对数据进行聚类
-kmeans.fit(feature_data)
+kmeans = KMeans(n_clusters=min(max(number, 1), len(records)), n_init=50)
+labels = kmeans.fit_predict(feature_data)
+bins = {}
+with open(args.label_dir, "w", encoding="UTF-8") as label_file:
+    for record, label in zip(records, labels):
+        label_file.write(f"{label}\n")
+        bins.setdefault(label, []).append(record)
 
-# # 获取每个数据点的标签
-labels = kmeans.labels_
-with open(args.label_dir,"w",encoding="UTF-8") as f:
-    for i in labels:
-        f.write(str(i)+'\n')
+for bin_number, contigs in sorted(bins.items()):
+    SeqIO.write(contigs, f"{args.bins_dir}/bin{bin_number}.fasta", "fasta")
 
-        
-# 将聚类的结果写入到各个bin文件中
-# 读取标签文件为numpy数组
-labels = np.loadtxt(args.label_dir,dtype=int)
-def split_data_by_label(labels, input_file, output_directory):
-    bins = [[] for _ in range(max(labels) + 1)]
-    # enumerate可以在每次遍历时同时获取列表中的元素和它们的索引
-    # i是索引，label是元素，获取的就是对应label的索引值
-    for i, label in enumerate(labels):
-        bins[label].append(i)
-    for i,j in enumerate(bins):
-        print(f"bin{i}:{len(j)}")
-    with open(input_file, "r") as f:
-        records = list(SeqIO.parse(f, 'fasta'))
-
-    for bin_num, indices in enumerate(bins):
-        bin_filename = f"{output_directory}/bin{bin_num}.fasta"
-        with open(bin_filename, "w") as out:
-            # 将文件按列表中的索引值（列表中的元素并不是指实际的索引）写入到文件中
-            for i in indices:
-                out.write('>'+str(records[i].name)+'\n'+str(records[i].seq)+'\n')
-
-input_file = args.fasta_dir
-output_directory = args.bins_dir # 需要提前创建SRR952674Bins文件夹
-split_data_by_label(labels, input_file, output_directory)
 
 # ########################## 内部指标计算 ##########################
 # # 计算内部指标需要传入两个文件一个是特征文件，一个是预测的标签文件

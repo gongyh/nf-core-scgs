@@ -11,7 +11,7 @@ process PHISPY {
     tuple(meta: Map, gbk: Path)
 
     output:
-    record(meta: meta, out_operon: file("${prefix}", type: 'dir'))
+    record(meta: meta, out_operon: file("${prefix}", type: 'dir'), mqc: file('scgs_phispy_mqc.tsv'))
     topic:
     file('versions.yml') >> 'versions'
 
@@ -28,6 +28,19 @@ process PHISPY {
         touch ${prefix}/NO_PROPHAGES_FOUND
     elif [ "\$phispy_status" -ne 0 ]; then
         exit "\$phispy_status"
+    fi
+
+    ${MultiqcTable.header('scgs_phispy', 'PhiSpy Prophage Predictions', 'Sample\tProphage regions')}
+    shopt -s nullglob
+    phage_reports=("${prefix}"/*prophage_coordinates.tsv)
+    if ((\${#phage_reports[@]})); then
+        awk -F '\\t' -v sample=${MultiqcTable.rowLabel(meta.id.toString())} '/^pp_/ { regions[\$1] = 1 }
+            END {
+                for (id in regions) count++
+                printf "%s\\t%d\\n", sample, count
+            }' "\${phage_reports[@]}" >> scgs_phispy_mqc.tsv
+    elif [ -f "${prefix}/NO_PROPHAGES_FOUND" ]; then
+        printf '%s\\t0\\n' ${MultiqcTable.rowLabel(meta.id.toString())} >> scgs_phispy_mqc.tsv
     fi
 
     cat <<-END_VERSIONS > versions.yml

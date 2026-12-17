@@ -259,7 +259,7 @@ if __name__ == '__main__':
     # x_contigs = np.loadtxt("/home/yanziming/vicent/SGCMCV2/2021-TMM-SGCMC/data/所有contigs的特征.txt",dtype=float)
     # 读取csv文件
     x_contigs = np.loadtxt(args.kmer_file,
-                           delimiter=',', usecols=range(1, 137))
+                           delimiter=',', usecols=range(1, 137), ndmin=2)
 
     # x_contigs = normalize(x_contigs, norm='l2', axis=1) # 会影响最终的结果，全部序列归一化后结果为12，归一化之前是14。未知序列归一化后结果为4，归一化之前也为4。
     # 保存数据用来欧拉变换

@@ -3,8 +3,8 @@ nextflow.enable.types = true
 process DAS_TOOL {
     tag "das_tool"
     label 'process_medium'
-    conda "bioconda::das_tool=1.1.2"
-    container 'community.wave.seqera.io/library/das_tool:1.1.2--0fc15370c91e86b2'
+    conda "bioconda::das_tool=1.1.7"
+    container 'biocontainers/das_tool:1.1.7--r44hdfd78af_1'
 
     input:
     assembly: Path
@@ -12,7 +12,7 @@ process DAS_TOOL {
 
 
     output:
-    record(bins: file('das_tool_bins'))
+    record(bins: file('das_tool_bins'), mqc: file('scgs_das_tool_mqc.tsv'))
     topic:
     file('versions.yml') >> 'versions'
 
@@ -25,11 +25,9 @@ process DAS_TOOL {
         -c ${assembly} \\
         -l ${my_labels} \\
         -o das_tool_result \\
-        --search_engine diamond \\
-        --threads ${task.cpus} \\
+        -t ${task.cpus} \\
         ${args} \\
-        --create_plots 0 \\
-        --write_bins 1
+        --write_bins
 
     mkdir -p das_tool_bins
     if [ -d das_tool_result_DASTool_bins ]; then
@@ -37,6 +35,14 @@ process DAS_TOOL {
     elif [ -d das_tool_result_bins ]; then
         cp das_tool_result_bins/*.fa das_tool_bins/ 2>/dev/null || true
     fi
+
+    ${MultiqcTable.header('scgs_das_tool', 'DAS Tool Consensus Bins', 'Bin\tContigs\tAssembly size (bp)')}
+    for bin in das_tool_bins/*.fa; do
+        [ -f "\$bin" ] || continue
+        name=\$(basename "\$bin" .fa)
+        awk -v sample="\$name" '/^>/ { contigs++; next } { bases += length(\$0) }
+        END { printf "%s\\t%d\\t%.0f\\n", sample, contigs, bases }' "\$bin" >> scgs_das_tool_mqc.tsv
+    done
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

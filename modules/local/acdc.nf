@@ -15,7 +15,7 @@ process ACDC {
     db: Path
 
     output:
-    record(meta: meta, out_put: file("*", type: "dir"))
+    record(meta: meta, out_put: file("*", type: "dir"), mqc: file('scgs_acdc_mqc.tsv'))
     topic:
     file("versions.yml") >> 'versions'
 
@@ -24,6 +24,21 @@ process ACDC {
     """
     cat $tax | grep -v '^#' | cut -f1,18 > genus.txt
     /usr/local/bin/acdc -i $contigs -m 1000 -b 100 -o $prefix -K $db -x genus.txt -T ${task.cpus}
+
+    ${MultiqcTable.header('scgs_acdc', 'ACDC Contamination Screening', 'Sample\tContamination state\tConnected components confidence\tDip test confidence')}
+    for result in "${prefix}"/*.yaml; do
+        [ -f "\$result" ] || continue
+        awk -F ': ' -v sample=${MultiqcTable.rowLabel(meta.id.toString())} '
+            /^contamination_state: / { state = \$2 }
+            /^confidence_cc: / { cc = \$2 }
+            /^confidence_dip: / { dip = \$2 }
+            END {
+                if (state != "" || cc != "" || dip != "") {
+                    printf "%s\\t%s\\t%s\\t%s\\n", sample, state, cc, dip
+                }
+            }
+        ' "\$result" >> scgs_acdc_mqc.tsv
+    done
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

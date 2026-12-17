@@ -28,6 +28,25 @@
                     "default": "./results",
                     "fa_icon": "fas fa-folder-open"
                 },
+                "bulk_abundance": {
+                    "type": "string",
+                    "format": "file-path",
+                    "description": "Optional Sylph merged species relative-abundance TSV for SCGS or MINIMETA.",
+                    "help_text": "Use sylph-tax merge --column relative_abundance with the same GTDB release as GTDB-Tk. Requires --gtdb and GTDB-Tk. In SCGS, select --mode mc."
+                },
+                "bulk_top_n": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 10,
+                    "description": "Maximum within-sample species rank for bulk dominance."
+                },
+                "bulk_min_abundance_pct": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "default": 1.0,
+                    "description": "Minimum bulk relative abundance in percent for a species to be called dominant."
+                },
                 "email": {
                     "type": "string",
                     "description": "Email address for completion summary.",
@@ -52,8 +71,8 @@
                 "fasta": {
                     "type": "string",
                     "fa_icon": "fas fa-font",
-                    "description": "Path to FASTA genome file.",
-                    "help_text": "If you have no genome reference available, the pipeline can build one using a FASTA file. This requires additional time and resources, so it's better to use a pre-build index if possible."
+                    "description": "Path to a reference FASTA (SCGS) or preassembled metagenome FASTA (MINIMETA).",
+                    "help_text": "For MINIMETA, supply the joint-assembly-equivalent contigs FASTA when --ass is false. With --ass enabled, MINIMETA assembles the reads instead. For SCGS, provide a reference genome FASTA."
                 },
                 "igenomes_base": {
                     "type": "string",
@@ -183,11 +202,11 @@
                 "pasa": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Whether to perform scaffolding using PASA?"
+                    "description": "PASA scaffolding option for SCGS sc mode. Supply --refs_fna to activate scaffolding."
                 },
                 "refs_fna": {
                     "type": "string",
-                    "description": "Genomes for scaffolding (*.fna *.fna.gz) or PanTA database (dir)."
+                    "description": "Reference FASTAs or PanTA database directory for PASA scaffolding in SCGS sc mode."
                 },
                 "notrim": {
                     "type": "boolean",
@@ -217,7 +236,7 @@
                 "vcf": {
                     "type": "string",
                     "default": null,
-                    "description": "VCF file for graph pan genome construction."
+                    "description": "VCF file used with --fasta for VG in SCGS sc mode."
                 },
                 "graph_vcf": {
                     "type": "string",
@@ -237,12 +256,24 @@
                 "acdc": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Enable acdc."
+                    "description": "Run ACDC in SCGS sc mode when --kraken1_db is available."
                 },
                 "acquired": {
                     "type": "boolean",
                     "default": false,
                     "description": "Call acquired ARG?"
+                },
+                "pgap_dir": {
+                    "type": "string",
+                    "description": "Shared directory containing VERSION and the installed NCBI PGAP and TaxCheck reference data."
+                },
+                "pgap_organism": {
+                    "type": "string",
+                    "description": "Default NCBI Taxonomy genus or species name for PGAP."
+                },
+                "pgap_organisms": {
+                    "type": "string",
+                    "description": "TSV with id and organism columns for assigning an NCBI Taxonomy name to each bin."
                 },
                 "kofam": {
                     "type": "boolean",
@@ -257,7 +288,7 @@
                 "blastn": {
                     "type": "boolean",
                     "default": true,
-                    "description": "Enable NCBI Nt database annotation."
+                    "description": "Enable BLAST annotation with NCBI nt or core_nt."
                 },
                 "kraken": {
                     "type": "boolean",
@@ -282,22 +313,23 @@
                 "gtdbtk": {
                     "type": "boolean",
                     "default": true,
-                    "description": "Enable gtdbtk analysis."
+                    "description": "Enable GTDB-Tk analysis, including final DAS Tool bins in MINIMETA, when --gtdb is supplied."
                 },
-                "split": {
-                    "type": "boolean",
-                    "default": false,
-                    "description": "Split according to contig taxa annotation(Bacteria)."
-                },
-                "split_euk": {
-                    "type": "boolean",
-                    "default": false,
-                    "description": "Split according to contig taxa annotation(Eukaryota)."
+                "mode": {
+                    "type": "string",
+                    "enum": ["bulk", "sc", "mc"],
+                    "default": null,
+                    "description": "SCGS mode: bulk for pure cultures, sc for single cells, or mc for multi-cell samples assembled and binned independently. Defaults to sc when no mode selector is supplied."
                 },
                 "graphbin": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Enable graphbin to bin."
+                    "description": "Run GraphBin on de novo assemblies with BlobTools taxonomy in SCGS sc mode."
+                },
+                "quickbin": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Run QuickBin in flat mode on each cleaned assembly in SCGS mc mode."
                 },
                 "euk": {
                     "type": "boolean",
@@ -312,12 +344,12 @@
                 "snv": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Call SNV using MonoVar?"
+                    "description": "Call single-nucleotide variants with MonoVar in SCGS sc mode."
                 },
                 "cnv": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Call CNV?"
+                    "description": "Call copy-number variants in SCGS sc mode."
                 },
                 "saturation": {
                     "type": "boolean",
@@ -327,27 +359,23 @@
                 "doubletd": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Detect doublet?"
+                    "description": "Detect doublets after MonoVar in SCGS sc mode."
                 },
                 "bbmap": {
                     "type": "boolean",
                     "default": false,
                     "description": "Enable bbmap align?"
                 },
-                "bulk": {
-                    "type": "boolean",
-                    "default": false,
-                    "description": "Bulk sequencing data?"
-                },
-                "mg": {
-                    "type": "boolean",
-                    "default": false,
-                    "description": "Metagenomic sequencing data?"
+                "bulk_ass_mode": {
+                    "type": "string",
+                    "enum": ["isolate", "careful", "meta"],
+                    "default": "careful",
+                    "description": "SPAdes assembly strategy for SCGS --mode bulk. The meta strategy requires paired-end reads."
                 },
                 "ass": {
                     "type": "boolean",
-                    "default": false,
-                    "description": "Assemble draft genomes?"
+                    "default": true,
+                    "description": "Enable assembly by default: SCGS draft genomes or MINIMETA BBNORM normalization and joint SPAdes assembly. Use --ass false to skip assembly."
                 },
                 "genomad": {
                     "type": "boolean",
@@ -367,7 +395,7 @@
                 "db_type": {
                     "type": "string",
                     "default": "all",
-                    "description": "Comma-separated databases to prepare: mmseqs, checkm2, kofam, eggnog, kraken2, kraken1, krona, gtdb, blob, metabuli, genomad, nt, bakta, dnaberts, eukcc, or all."
+                    "description": "Comma-separated databases to prepare: checkm2, kofam, eggnog, kraken2, kraken1, krona, gtdb, blob, metabuli, genomad, nt, core_nt, bakta, pgap, dnaberts, eukcc, mdmcleaner, fcs_gx, or all. The all selection includes both nt and core_nt."
                 },
                 "genus": {
                     "type": "string",
@@ -375,11 +403,11 @@
                 },
                 "split_bac_level": {
                     "type": "string",
-                    "description": "Which level to split prokarytic contigs?"
+                    "description": "Taxonomic rank for prokaryotic TaxBin bins in SCGS mc mode."
                 },
                 "split_euk_level": {
                     "type": "string",
-                    "description": "Which level to split eukarytic contigs?"
+                    "description": "Taxonomic rank for eukaryotic TaxBin bins in SCGS mc mode."
                 },
                 "genomad_db": {
                     "type": "string",
@@ -416,11 +444,11 @@
                 },
                 "prokka_proteins": {
                     "type": "string",
-                    "description": "Path of protein fasta file for Prokka."
+                    "description": "Optional trusted protein FASTA for Prokka or Bakta."
                 },
                 "nt_db": {
                     "type": "string",
-                    "description": "Path of NCBI/NT database."
+                    "description": "Directory containing NCBI nt or core_nt. SCGS uses nt when both are present."
                 },
                 "checkm2_db": {
                     "type": "string",
@@ -460,11 +488,11 @@
                 },
                 "eukcc_db": {
                     "type": "string",
-                    "description": "Path of EukCC database."
+                    "description": "Path to the EukCC database for eukaryotic genome quality estimates, including TaxBin eukaryotic bins in SCGS mc mode."
                 },
                 "gtdb": {
                     "type": "string",
-                    "description": "Path of gtdb database."
+                    "description": "Path to the GTDB-Tk reference database for SCGS genomes or MINIMETA final bins."
                 },
                 "bakta_db": {
                     "type": "string",
@@ -478,17 +506,51 @@
                     "type": "string",
                     "description": "Reference sequence for BBMap host-read removal."
                 },
-                "mmseqs_db": {
-                    "type": "string",
-                    "description": "Path to the MMseqs2 database for contig taxonomy."
-                },
                 "metabuli_db": {
                     "type": "string",
-                    "description": "Path to the MetaBuli database for contig taxonomy."
+                    "description": "Metabuli database directory. Enables TaxVAMB using sequence composition and taxonomy in SCGS mc mode and supplies taxonomy to TaxVAMB and SemiBin2 in MINIMETA."
                 },
                 "DNABERTS_dir": {
                     "type": "string",
-                    "description": "Path to the DNABERT-S model directory used by DCVBIN."
+                    "description": "Enable DCVBin with this DNABERT-S model directory. SCGS mc bins each sample using sequence features. MINIMETA also uses coverage."
+                },
+                "fcs_adaptor_mode": {
+                    "type": "string",
+                    "enum": ["prok", "euk"],
+                    "description": "Override FCS-adaptor screening mode. Defaults to prok, or euk for SCGS with --euk or --fungus."
+                },
+                "fcs_adaptor_min_length": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 1000,
+                    "description": "Minimum contig or fragment length in bp after FCS-adaptor cleaning."
+                },
+                "mdmcleaner": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Remove MDMcleaner delete contigs from prokaryotic SAG assemblies. Requires --mdmcleaner_db."
+                },
+                "mdmcleaner_db": {
+                    "type": "string",
+                    "description": "Path to the base directory of a prepared MDMcleaner database."
+                },
+                "sag_auto_decontam": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Classify each SAG in sc mode with Whokaryote and Tiara and route it to any enabled decontamination tool."
+                },
+                "fcs_gx": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Clean bulk assemblies or classified eukaryotic SAGs with FCS-GX. Requires --mode bulk or --sag_auto_decontam."
+                },
+                "fcs_gx_db": {
+                    "type": "string",
+                    "description": "Directory containing the FCS-GX all.gxi database and its companion files."
+                },
+                "fcs_gx_taxids": {
+                    "type": "string",
+                    "description": "TSV with sample and taxid columns giving the target NCBI TaxID for each assembly screened by FCS-GX."
                 },
                 "min_length": {
                     "type": "integer",
@@ -524,6 +586,16 @@
                 "kofam_kolist": {
                     "type": "string",
                     "description": "kofam_kolist file"
+                },
+                "helixer_modle_file": {
+                    "type": "string",
+                    "format": "file-path",
+                    "description": "Helixer model file used for highest-priority eukaryotic gene prediction"
+                },
+                "metaeuk_db": {
+                    "type": "string",
+                    "format": "file-path",
+                    "description": "Protein FASTA or MMseqs2 protein database used by MetaEuk for eukaryotic gene prediction"
                 },
                 "augustus_species": {
                     "type": "string",

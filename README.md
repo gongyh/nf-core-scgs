@@ -2,7 +2,7 @@
 
 **Single Cell Genome Sequencing data analysis pipeline**.
 
-[![CircleCI](https://dl.circleci.com/status-badge/img/gh/gongyh/nf-core-scgs/tree/master.svg?style=svg)](https://dl.circleci.com/status-badge/redirect/gh/gongyh/nf-core-scgs/tree/master)
+[![CircleCI](https://dl.circleci.com/status-badge/img/gh/gongyh/nf-core-scgs/tree/dev.svg?style=svg)](https://dl.circleci.com/status-badge/redirect/gh/gongyh/nf-core-scgs/tree/dev)
 [![Nextflow](https://img.shields.io/badge/nextflow%20DSL2-%E2%89%A526.04.0-23aa62.svg)](https://www.nextflow.io/)
 [![run with docker](https://img.shields.io/badge/run%20with-docker-0db7ed?labelColor=000000&logo=docker)](https://www.docker.com/)
 [![run with podman](https://img.shields.io/badge/run%20with-podman-0dffed?labelColor=000000)](https://podman.io/)
@@ -13,6 +13,10 @@
 ## Introduction
 
 The pipeline is used for single cell genome sequencing data analysis and built using [Nextflow](https://www.nextflow.io), a workflow tool to run tasks across multiple compute infrastructures in a very portable manner. It comes with docker / singularity containers making installation trivial and results highly reproducible.
+
+Select the SCGS mode with `--mode bulk` for pure cultures, `--mode sc` for
+single cells (default), or `--mode mc` for multi-cell samples processed
+independently as single-sample mini-metagenomes. [SCGS modes](docs/usage.md#scgs-modes)
 
 ![Schematic image of scgs pipeline](docs/diagrams/scgs.svg)
 

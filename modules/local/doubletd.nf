@@ -10,7 +10,7 @@ process DOUBLETD {
     vcf: Path
 
     output:
-    record(prediction: file('prediction.tsv'))
+    record(prediction: file('prediction.tsv'), mqc: file('scgs_doubletd_mqc.tsv'))
     topic:
     file('versions.yml') >> 'versions'
 
@@ -18,6 +18,9 @@ process DOUBLETD {
     """
     vcf_csv.py
     doubletd_haploid.py --inputAlternate AD.csv --inputTotal DP.csv --delta 0.2 --beta 0.05 -o prediction.tsv
+
+    ${MultiqcTable.header('scgs_doubletd', 'DoubletD Predictions', 'Sample\tPrediction')}
+    awk -F '\\t' 'NR > 1 && NF >= 4 { print \$1 "\\t" \$4 }' prediction.tsv >> scgs_doubletd_mqc.tsv
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

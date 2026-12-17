@@ -8,7 +8,7 @@ include { VG_CALL               } from '../../modules/local/vg/vg_call'
 workflow VG {
     take:
     fasta: Path
-    trimmed_reads: Channel<Tuple<Map,List<Path>>>
+    trimmed_reads: Channel<Tuple>
     vcf: Path
 
     main:
@@ -22,8 +22,9 @@ workflow VG {
         .map { result -> tuple(result.meta, result.gam) }
         .combine(vg_construct.map { result -> result.vg })
     vg_call = VG_CALL(ch_call_input)
-    ch_published = ch_published.mix(vg_call.map { result -> [destination: 'vg/vcf', files: result] })
+    ch_published = ch_published.mix(vg_call.map { result -> [destination: 'vg/vcf', files: result.call] })
 
     emit:
     published: Channel<Map> = ch_published
+    mqc: Channel<Path> = vg_call.map { result -> result.mqc }
 }

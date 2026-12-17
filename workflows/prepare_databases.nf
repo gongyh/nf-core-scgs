@@ -1,5 +1,6 @@
 nextflow.enable.types = true
 
+
 def helpMessage() {
     log.info nfcoreHeader()
     log.info"""
@@ -13,9 +14,10 @@ def helpMessage() {
 
     Database options:
     --db_type <list>              Comma-separated databases to prepare (default: all)
-    Available: mmseqs, checkm2, kofam, eggnog, kraken2,
-                                    kraken1, krona, gtdb, blob, metabuli, genomad, nt,
-                                    bakta, dnaberts, eukcc, all
+    Available: checkm2, kofam, eggnog, kraken2,
+                                    kraken1, krona, gtdb, blob, metabuli, genomad, nt, core_nt,
+                                    bakta, pgap, dnaberts, eukcc, mdmcleaner, fcs_gx, all
+    'all' prepares both nt and core_nt for BLAST.
 
     Output and execution:
     --outdir <path>               Output directory for prepared databases (default: ./databases)
@@ -28,7 +30,6 @@ def helpMessage() {
 /*
  * Import modules
  */
-include { MMSEQS_DBDOWNLOAD         } from '../modules/local/mmseqs_download'
 include { CHECKM2_DBDOWNLOAD        } from '../modules/local/checkm2_download'
 include { KOFAM_DBDOWNLOAD          } from '../modules/local/kofam_download'
 include { EGGNOG_DBDOWNLOAD         } from '../modules/local/eggnog_download'
@@ -39,10 +40,13 @@ include { METABULI_DBDOWNLOAD       } from '../modules/local/metabuli_download'
 include { GENOMAD_DBDOWNLOAD        } from '../modules/local/genomad_download'
 include { NT_DBDOWNLOAD             } from '../modules/local/nt_download'
 include { BAKTA_DBDOWNLOAD          } from '../modules/local/bakta_download'
+include { PGAP_DBDOWNLOAD           } from '../modules/local/pgap_download'
 include { KRAKEN1_DBDOWNLOAD        } from '../modules/local/kraken1_download'
 include { KTUPDATETAXONOMY as KRONA_DBDOWNLOAD } from '../modules/local/ktupdatetaxonomy'
 include { DNABERTS_DBDOWNLOAD       } from '../modules/local/dnaberts_download'
 include { EUKCC_DBDOWNLOAD          } from '../modules/local/eukcc_download'
+include { MDMCLEANER_DBDOWNLOAD     } from '../modules/local/mdmcleaner_download'
+include { FCSGX_DBDOWNLOAD          } from '../modules/local/fcsgx_download'
 include { GET_SOFTWARE_VERSIONS     } from '../modules/local/get_software_versions/main'
 
 /*
@@ -50,18 +54,11 @@ include { GET_SOFTWARE_VERSIONS     } from '../modules/local/get_software_versio
  */
 workflow PREPARE_DATABASES {
     main:
-    params.outdir = "./databases"
+    BooleanParams.validate(params)
     params.db_type = "all"
     ch_published = channel.empty()
 
     def db_types = params.db_type.toLowerCase().split(',').collect { db_type -> db_type.trim() }
-
-    // MMseqs2 database
-    if (db_types.contains("all") || db_types.contains("mmseqs")) {
-        mmseqs_download = MMSEQS_DBDOWNLOAD()
-        ch_published = ch_published.mix(mmseqs_download.map { result -> [destination: '.', files: result.db] })
-        log.info "Prepared MMseqs2 database: ${params.outdir}/mmseqs_db"
-    }
 
     // CheckM2 database
     if (db_types.contains("all") || db_types.contains("checkm2")) {
@@ -133,11 +130,14 @@ workflow PREPARE_DATABASES {
         log.info "Prepared GENOMAD database: ${params.outdir}/genomad_db"
     }
 
-    // NCBI nt database
-    if (db_types.contains("all") || db_types.contains("nt")) {
-        nt_download = NT_DBDOWNLOAD()
+    // NCBI nucleotide databases
+    def blast_db_names = ['nt', 'core_nt'].findAll { name ->
+        db_types.contains('all') || db_types.contains(name)
+    }
+    if (blast_db_names) {
+        nt_download = NT_DBDOWNLOAD(channel.fromList(blast_db_names))
         ch_published = ch_published.mix(nt_download.map { result -> [destination: '.', files: result.db] })
-        log.info "Prepared NCBI nt database: ${params.outdir}/nt_db"
+        blast_db_names.each { name -> log.info "Preparing NCBI ${name} database in ${params.outdir}/${name}_db" }
     }
 
     // Bakta database
@@ -145,6 +145,13 @@ workflow PREPARE_DATABASES {
         bakta_download = BAKTA_DBDOWNLOAD()
         ch_published = ch_published.mix(bakta_download.map { result -> [destination: '.', files: result.db] })
         log.info "Prepared Bakta database: ${params.outdir}/bakta_db"
+    }
+
+    // PGAP annotation and TaxCheck data
+    if (db_types.contains("all") || db_types.contains("pgap")) {
+        pgap_download = PGAP_DBDOWNLOAD()
+        ch_published = ch_published.mix(pgap_download.map { result -> [destination: '.', files: result.db] })
+        log.info "Preparing PGAP database in ${params.outdir}/pgap_db"
     }
 
     // DNABERT-S model
@@ -159,6 +166,18 @@ workflow PREPARE_DATABASES {
         eukcc_download = EUKCC_DBDOWNLOAD()
         ch_published = ch_published.mix(eukcc_download.map { result -> [destination: '.', files: result.db] })
         log.info "Prepared EukCC database: ${params.outdir}/eukcc_db"
+    }
+
+    if (db_types.contains("all") || db_types.contains("mdmcleaner")) {
+        mdmcleaner_download = MDMCLEANER_DBDOWNLOAD()
+        ch_published = ch_published.mix(mdmcleaner_download.map { result -> [destination: '.', files: result.db] })
+        log.info "Preparing MDMcleaner database in ${params.outdir}/mdmcleaner_db"
+    }
+
+    if (db_types.contains('all') || db_types.contains('fcs_gx')) {
+        fcsgx_download = FCSGX_DBDOWNLOAD()
+        ch_published = ch_published.mix(fcsgx_download.map { result -> [destination: '.', files: result.db] })
+        log.info "Preparing FCS-GX database in ${params.outdir}/fcs_gx_db"
     }
 
     // GET_SOFTWARE_VERSIONS
@@ -177,15 +196,16 @@ workflow PREPARE_DATABASES {
 }
 
 def nfcoreHeader(){
-    def c_reset = params.monochrome_logs ? '' : "\033[0m";
-    def c_dim = params.monochrome_logs ? '' : "\033[2m";
-    def c_black = params.monochrome_logs ? '' : "\033[0;30m";
-    def c_green = params.monochrome_logs ? '' : "\033[0;32m";
-    def c_yellow = params.monochrome_logs ? '' : "\033[0;33m";
-    def c_blue = params.monochrome_logs ? '' : "\033[0;34m";
-    def c_purple = params.monochrome_logs ? '' : "\033[0;35m";
-    def c_cyan = params.monochrome_logs ? '' : "\033[0;36m";
-    def c_white = params.monochrome_logs ? '' : "\033[0;37m";
+    def monochrome = BooleanParams.value(params, 'monochrome_logs')
+    def c_reset = monochrome ? '' : "\033[0m";
+    def c_dim = monochrome ? '' : "\033[2m";
+    def c_black = monochrome ? '' : "\033[0;30m";
+    def c_green = monochrome ? '' : "\033[0;32m";
+    def c_yellow = monochrome ? '' : "\033[0;33m";
+    def c_blue = monochrome ? '' : "\033[0;34m";
+    def c_purple = monochrome ? '' : "\033[0;35m";
+    def c_cyan = monochrome ? '' : "\033[0;36m";
+    def c_white = monochrome ? '' : "\033[0;37m";
 
     return """    ${c_dim}----------------------------------------------------${c_reset}
                                             ${c_green},--.${c_black}/${c_green},-.${c_reset}

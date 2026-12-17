@@ -12,7 +12,7 @@ process PROKKA {
     proteins: List<Path>
 
     output:
-    record(meta: meta, prokka_for_split: file("*", type: "dir"), faa: file("*.faa"), gbk: file("*/*.gbk"))
+    record(meta: meta, prokka_for_split: file("*", type: "dir"), faa: file("*.faa"), gbk: file("*/*.gbk"), mqc: file('scgs_annotation_mqc.tsv', optional: true))
     topic:
     file("versions.yml") >> 'versions'
 
@@ -25,6 +25,8 @@ process PROKKA {
     sed '/^##FASTA/Q' ${prefix}/${prefix}.gff > ${prefix}/${prefix}_noseq.gff
     gff2bed < ${prefix}/${prefix}_noseq.gff | cut -f1,4 | sed -n '/_gene/ { s/_gene//g; p; }' > ${prefix}/${prefix}_ctg_genes.tsv
     prokka_postprocess.py ${prefix}/${prefix}_ctg_genes.tsv ${prefix}/${prefix}.tsv > ${prefix}/${prefix}_all.tsv
+
+    ${MultiqcTable.genbank("${prefix}/${prefix}.gbk", meta.id.toString(), "prokka")}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

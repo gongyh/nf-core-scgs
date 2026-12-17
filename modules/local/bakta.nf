@@ -16,7 +16,9 @@ process BAKTA {
     prodigal_tf: List<Path>
 
     output:
-    record(meta: meta, bakta_dir: file("${task.ext.prefix ?: meta.id}", type: "dir"))
+    record(meta: meta, bakta_dir: file("${task.ext.prefix ?: meta.id}", type: "dir"),
+        faa: file("${task.ext.prefix ?: meta.id}/${task.ext.prefix ?: meta.id}.faa"),
+        gbk: file("${task.ext.prefix ?: meta.id}/${task.ext.prefix ?: meta.id}.gbff"), mqc: file('scgs_annotation_mqc.tsv', optional: true))
     topic:
     file("versions.yml") >> 'versions'
 
@@ -36,6 +38,8 @@ process BAKTA {
         $prodigal_tf_opt \\
         --db $db
 
+    ${MultiqcTable.genbank("${prefix}/${prefix}.gbff", meta.id.toString(), "bakta")}
+
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
         bakta: \$(echo \$(bakta --version) 2>&1 | cut -f '2' -d ' ')
@@ -45,6 +49,7 @@ process BAKTA {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
+    mkdir -p "${prefix}"
     touch ${prefix}/${prefix}.embl
     touch ${prefix}/${prefix}.faa
     touch ${prefix}/${prefix}.ffn

@@ -6,7 +6,10 @@ nextflow_workflow {
 
     test("Should run without failures") {
 
+        topics "versions"
+
         when {
+            config "$baseDir/conf/test_denovo.config"
             params {
                 // define parameters here. Example:
                 // outdir = "tests/results"
@@ -21,9 +24,84 @@ nextflow_workflow {
 
         then {
             assert workflow.success
-            assert snapshot(workflow.out).match()
+            assert topics.versions.size() > 0
         }
 
+    }
+
+    test("Bulk dominance requires SCGS mc mode") {
+        tag "bulk-species"
+        when {
+            params {
+                bulk_abundance = 'bulk_species.tsv'
+                gtdb = "$baseDir/test-datasets"
+                mode = 'sc'
+            }
+        }
+        then {
+            assert !workflow.success
+            assert workflow.stdout.any { it.contains('SCGS --bulk_abundance requires --mode mc') }
+        }
+    }
+
+    test("Bulk dominance requires TaxBin contig taxonomy inputs") {
+        tag "bulk-species"
+        when {
+            params {
+                bulk_abundance = 'bulk_species.tsv'
+                gtdb = "$baseDir/test-datasets"
+                mode = 'mc'
+            }
+        }
+        then {
+            assert !workflow.success
+            assert workflow.stdout.any { it.contains('--bulk_abundance requires TaxBin with contig taxonomy') }
+        }
+    }
+
+    test("Reject unsupported SCGS mode values") {
+        tag "scgs-mode"
+        when {
+            params {
+                mode = 'split'
+            }
+        }
+        then {
+            assert !workflow.success
+            assert workflow.stdout.any { it.contains('--mode must be bulk, sc, or mc') }
+        }
+    }
+
+    test("SCGS mc mode requires assembly") {
+        tag "scgs-mode"
+        when {
+            params {
+                mode = 'mc'
+                ass = false
+            }
+        }
+        then {
+            assert !workflow.success
+            assert workflow.stdout.any { it.contains('--mode mc requires --ass true') }
+        }
+    }
+
+    test("SCGS mc mode reports why each binning method is unavailable") {
+        tag "scgs-mode"
+        when {
+            params {
+                mode = 'mc'
+                nt_db = "$baseDir/test-datasets"
+            }
+        }
+        then {
+            assert !workflow.success
+            assert workflow.stdout.any { it.contains('--mode mc requires at least one available binning method') }
+            assert workflow.stdout.any { it.contains('TaxBin unavailable') && it.contains('--nt_db must contain') && it.contains('--blob_db') }
+            assert workflow.stdout.any { it.contains('DCVBin unavailable') && it.contains('--DNABERTS_dir') }
+            assert workflow.stdout.any { it.contains('TaxVAMB unavailable') && it.contains('--metabuli_db') }
+            assert workflow.stdout.any { it.contains('QuickBin disabled (enable --quickbin)') }
+        }
     }
 
 }

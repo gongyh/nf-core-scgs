@@ -11,7 +11,8 @@ process SATURATION {
     tuple(meta: Map, reads: List<Path>)
 
     output:
-    record(meta: meta, pdf: file("${prefix}_kmer.pdf"), csv: files("${prefix}_cov31_*.csv"))
+    record(meta: meta, pdf: file("${prefix}_kmer.pdf"), csv: files("${prefix}_cov31_*.csv"),
+        mqc: file('scgs_saturation_mqc.json'))
     topic:
     file('versions.yml') >> 'versions'
 
@@ -32,7 +33,7 @@ process SATURATION {
             mv -f merged_clean31.ctx tmp_clean31.ctx
         fi
     done
-    KmerDensity.R \$PWD ${prefix}
+    KmerDensity.R "\$PWD" "${prefix}" ${MultiqcTable.quote(meta.id.toString())}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
@@ -55,7 +56,7 @@ process SATURATION {
             mv -f merged_clean31.ctx tmp_clean31.ctx
         fi
     done
-    KmerDensity.R \$PWD ${prefix}
+    KmerDensity.R "\$PWD" "${prefix}" ${MultiqcTable.quote(meta.id.toString())}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

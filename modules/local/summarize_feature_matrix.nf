@@ -13,7 +13,7 @@ process SUMMARIZE_FEATURE_MATRIX {
     tuple(meta: Map, fasta: Path, depth: Path, kmer_size: Integer, k4_csv: Path, gff: Path)
 
     output:
-    record(matrix: file('final_feature_matrix.csv'))
+    record(matrix: file('final_feature_matrix.csv'), mqc: file('scgs_feature_matrix_mqc.tsv'))
     topic:
     file('versions.yml') >> 'versions'
 
@@ -39,6 +39,13 @@ with open('${k4_csv}', 'r') as f:
             data_kmer[row[0]] = row[1:]
 
 common_ids = sorted(set(data_depth.keys()) & set(data_kmer.keys()))
+
+with open('scgs_feature_matrix_mqc.tsv', 'w', newline='') as report:
+    report.write('# id: scgs_feature_matrix\\n# section_name: Contig Feature Matrix\\n# plot_type: table\\n')
+    report.write('# pconfig:\\n#   id: scgs_feature_matrix_table\\n')
+    writer = csv.writer(report, delimiter='\\t')
+    writer.writerow(['Sample', 'Contig rows', 'Matrix columns'])
+    writer.writerow(['Joint assembly', len(common_ids), len(header_depth) + len(header_kmer) - 1])
 
 with open('final_feature_matrix.csv', 'w', newline='') as f:
     writer = csv.writer(f)

@@ -12,6 +12,7 @@
 
 nextflow.enable.dsl=2
 
+
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     NAMED WORKFLOW FOR PIPELINE
@@ -77,11 +78,29 @@ workflow NFCORE_PREPARE_DATABASES {
 
 workflow {
     main:
+    if (params.containsKey('bulk')) exit 1, '--bulk was removed. Use --mode bulk.'
+    if (params.containsKey('split')) exit 1, '--split was removed. Use --mode mc.'
+    if (params.containsKey('sc')) exit 1, 'Use --mode sc to select single-cell mode.'
+    if (params.containsKey('mc')) exit 1, 'Use --mode mc to select multi-cell mode.'
+    if (params.containsKey('mg')) exit 1, '--mg was removed. Use --mode bulk --bulk_ass_mode meta for bulk metaSPAdes assembly.'
+    BooleanParams.validate(params)
+    if (params.mode != null &&
+        (BooleanParams.value(params, 'minimeta') || BooleanParams.value(params, 'prepare_databases'))) {
+        exit 1, '--mode is available in the SCGS workflow'
+    }
+    if ((BooleanParams.value(params, 'sag_auto_decontam') || BooleanParams.value(params, 'fcs_gx')) &&
+        (BooleanParams.value(params, 'minimeta') || BooleanParams.value(params, 'prepare_databases'))) {
+        exit 1, '--sag_auto_decontam and --fcs_gx are available in SCGS assembly mode'
+    }
+    if (BooleanParams.value(params, 'mdmcleaner') &&
+        (BooleanParams.value(params, 'minimeta') || BooleanParams.value(params, 'prepare_databases'))) {
+        exit 1, '--mdmcleaner is available in SCGS prokaryotic SAG assembly mode'
+    }
     ch_published = channel.empty()
 
-    if (params.prepare_databases) {
+    if (BooleanParams.value(params, 'prepare_databases')) {
         // Show help message
-        if (params.help){
+        if (BooleanParams.value(params, 'help')){
             helpMessagePrepareDB()
             exit 0
         }
@@ -90,9 +109,9 @@ workflow {
         workflow.onComplete = {
             completionSummary()
         }
-    } else if (params.minimeta) {
+    } else if (BooleanParams.value(params, 'minimeta')) {
         // Show help message
-        if (params.help){
+        if (BooleanParams.value(params, 'help')){
             helpMessageMinimeta()
             exit 0
         }
@@ -114,7 +133,7 @@ workflow {
         }
     } else {
         // Show help message
-        if (params.help){
+        if (BooleanParams.value(params, 'help')){
             helpMessageSCGS()
             exit 0
         }

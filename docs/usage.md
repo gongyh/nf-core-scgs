@@ -14,6 +14,8 @@
   - [`-profile`](#-profile)
   - [`--reads`](#--reads)
   - [`--singleEnd`](#--singleend)
+  - [`--bulk_abundance`](#--bulk_abundance)
+- [Genome annotation](#genome-annotation)
 - [Reference genomes](#reference-genomes)
   - [`--genome` (using iGenomes)](#--genome-using-igenomes)
   - [`--fasta`](#--fasta)
@@ -61,6 +63,192 @@ nextflow run gongyh/nf-core-scgs --reads '*_R{1,2}.fastq.gz' -profile base,docke
 ```
 
 This will launch the pipeline with the `docker` configuration profile. See below for more information about profiles.
+
+SCGS assembles reads with SPAdes by default (`--ass true`). To skip assembly,
+set `--ass false`; reference-based analyses can still use `--fasta` or a
+configured `--genome`. The MINIMETA workflow also assembles by default; see the
+[MINIMETA guide](../MINIMETA.md) for using `--ass false` with a preassembled
+metagenome FASTA.
+
+SCGS automatically cleans SPAdes contigs and final PASA scaffolds with
+FCS-adaptor. MINIMETA cleans both its joint assembly and imported contigs.
+Use a container profile such as `docker`. After trimming or splitting the
+contigs, the workflow retains fragments of at least 1,000 bp by default.
+Set `--fcs_adaptor_min_length` to change the cutoff. SCGS uses prokaryotic
+screening by default and eukaryotic screening with `--euk` or `--fungus`.
+Set `--fcs_adaptor_mode prok` or `--fcs_adaptor_mode euk` to override it.
+
+### SCGS modes
+
+| Mode                  | Input                                                         |
+| --------------------- | ------------------------------------------------------------- |
+| `--mode bulk`         | Reads from a pure culture.                                    |
+| `--mode sc` (default) | Single-cell reads for single amplified genome (SAG) analysis. |
+| `--mode mc`           | Multi-cell reads for single-sample mini-metagenome analysis.  |
+
+In `sc` mode, provide `--refs_fna` to run PASA or both `--fasta` and `--vcf`
+to run VG. ACDC uses `--acdc` and `--kraken1_db` with BlobTools taxonomy.
+`--graphbin` uses BlobTools assignments for cleaned contigs that retain their
+original SPAdes graph paths on assemblies without PASA scaffolding. MonoVar,
+copy-number variant calling and doublet detection are also specific to `sc`.
+
+In `mc` mode, SCGS assembles each sample independently. Multiple samples
+can be supplied in one run. Keep assembly enabled and configure at least one
+binning method. SCGS runs every available method, logs missing or invalid
+resources for skipped methods, and stops at startup if none are available.
+
+| Method   | How to enable                                                         |
+| -------- | --------------------------------------------------------------------- |
+| TaxBin   | Supply `--nt_db` and `--blob_db` with `--blastn` and `--blob` enabled |
+| DCVBin   | Supply `--DNABERTS_dir`                                               |
+| TaxVAMB  | Supply `--metabuli_db`                                                |
+| QuickBin | Set `--quickbin`                                                      |
+
+TaxBin groups contigs by BlobTools taxonomy and estimates prokaryotic bin
+quality with CheckM. Supply `--eukcc_db` to estimate eukaryotic bin quality
+with EukCC. Without a usable EukCC database, TaxBin retains the eukaryotic
+bins and reports `no_estimate`. The binning rank defaults to genus and can
+be set with `--split_bac_level` and `--split_euk_level`.
+[TaxBin outputs](output.md#taxbin)
+
+After the available `mc` binners finish, SCGS applies the `--sag_auto_decontam`
+domain rule to every bin. Eukaryotic bins are dereplicated across binners with
+skANI at 95% ANI, while all remaining bins are integrated with DAS Tool. The
+DAS Tool consensus bins are used for downstream prokaryotic annotation and
+GTDB-Tk classification.
+
+```bash
+nextflow run . -profile base,docker --reads '*_R{1,2}.fastq.gz' \
+    --mode mc --nt_db /path/to/nt_db --blob_db /path/to/nodesDB.txt \
+    --eukcc_db /path/to/eukcc_db
+```
+
+Use the [MINIMETA workflow](../MINIMETA.md) to assemble multiple input
+samples jointly.
+
+#### TaxVAMB in mc mode
+
+Provide `--metabuli_db /path/to/metabuli_db` with `--mode mc` to run TaxVAMB
+independently on each sample. The model uses tetranucleotide frequencies and
+Metabuli taxonomy for cleaned contigs of at least 2,000 bp. It uses Metabuli
+labels directly and requires neither BAM nor abundance input.
+[Database setup](configuration/databases.md) · [TaxVAMB outputs](output.md#taxvamb)
+
+#### DCVBin in mc mode
+
+Pass `--DNABERTS_dir /path/to/dnaberts_db` in `--mode mc` to run DCVBin
+independently on each sample's cleaned contigs of at least 2,000 bp.
+DCVBin fuses DNABERT-S embeddings and tetranucleotide frequencies in a VAE
+and uses marker genes to guide clustering. SCGS uses sequence features only.
+The `gpu` profile enables GPU acceleration where available. See the
+[database setup](configuration/databases.md) and [DCVBin outputs](output.md#dcvbin).
+
+#### QuickBin in mc mode
+
+Set `--quickbin` to run QuickBin independently on each sample's cleaned
+assembly in `flat` mode. The assembly FASTA is the only input to QuickBin.
+QuickBin can satisfy the `mc` binning requirement on its own.
+[QuickBin documentation](https://bbmap.org/tools/quickbin) · [QuickBin outputs](output.md#quickbin)
+
+```bash
+nextflow run . -profile base,docker --reads '*_R{1,2}.fastq.gz' \
+    --mode mc --quickbin
+```
+
+#### Bulk assembly
+
+For `--mode bulk`, choose the SPAdes strategy with `--bulk_ass_mode`.
+
+| Value               | SPAdes options                |
+| ------------------- | ----------------------------- |
+| `careful` (default) | `--cov-cutoff auto --careful` |
+| `isolate`           | `--isolate` for isolate reads |
+| `meta`              | `--meta` for paired-end reads |
+
+Replace `--mg` in bulk assembly commands with `--bulk_ass_mode meta`.
+[SPAdes 3.15.5 options](https://github.com/ablab/spades/blob/v3.15.5/README.md#basicopt)
+
+#### Bulk DNA decontamination
+
+In `bulk` mode, enable `--fcs_gx` to screen each assembly for biological
+contamination after FCS-adaptor. FCS-GX is the only optional biological
+decontamination tool in bulk mode. Supply the FCS-GX database directory and
+a TSV with the columns `sample` and `taxid` for every sample screened.
+[Database configuration](configuration/databases.md)
+
+```bash
+nextflow run . -profile base,docker --reads '*_R{1,2}.fastq.gz' \
+    --mode bulk --fcs_gx --fcs_gx_db /path/to/fcs_gx_db --fcs_gx_taxids bulk_taxids.tsv
+```
+
+#### Automatic SAG decontamination
+
+Use `--sag_auto_decontam` on SCGS assemblies in `sc` mode.
+After FCS-adaptor, each assembly is classified by Whokaryote's Tiara-integrated
+model (`--model T`). A domain is assigned when at least 70% of the assembly's
+bases belong to contigs classified in that domain. Contigs below 5,000 bp and
+contigs without a prediction count as unclassified. If neither domain reaches
+the threshold, the sample is reported as undetermined and continues with its
+FCS-adaptor assembly for domain-independent analyses. The automatic mode
+selects the domain per sample. Omit `--euk` and `--fungus`.
+
+```bash
+nextflow run . -profile base,docker --reads '*_R{1,2}.fastq.gz' \
+    --sag_auto_decontam --mdmcleaner --mdmcleaner_db /path/to/mdmcleaner_db \
+    --fcs_gx --fcs_gx_db /path/to/fcs_gx_db --fcs_gx_taxids sag_taxids.tsv
+```
+
+Both cleaners are off by default. With `--sag_auto_decontam`, enable
+`--mdmcleaner` for prokaryotic assemblies, `--fcs_gx` for eukaryotic assemblies,
+or both. Samples in a domain with its cleaner disabled continue with their
+FCS-adaptor assemblies. Prepare the reference databases with
+`--prepare_databases --db_type mdmcleaner,fcs_gx`.
+[Database configuration](configuration/databases.md)
+
+When FCS-GX is enabled, supply each eukaryotic SAG's target NCBI TaxID
+in a two-column TSV with the header `sample` and `taxid`. The sample ID must
+match the SCGS sample ID derived from the reads. Point `--fcs_gx_db` at the
+prepared directory containing `all.gxi` and the other FCS-GX database files.
+FCS-GX applies the recommended `EXCLUDE`, `TRIM`, and `FIX` actions and
+preserves review calls in the report. Classification and decontamination
+reports are published per sample under `sag_domain/`, `mdmcleaner/`, and
+`fcs_gx/`, with summary tables in MultiQC.
+[Whokaryote documentation](https://github.com/LottePronk/whokaryote#using-whokaryote) · [NCBI FCS-GX inputs and database](https://github.com/ncbi/fcs/wiki/FCS-GX-input)
+
+#### MDMcleaner with a known prokaryotic SAG
+
+Enable MDMcleaner for SCGS prokaryotic assemblies in `sc` mode.
+Prepare the reference database using
+`--prepare_databases --db_type mdmcleaner` and pass the resulting
+`mdmcleaner_db/` directory. [Database configuration](configuration/databases.md)
+
+```bash
+nextflow run . -profile base,docker --reads '*_R{1,2}.fastq.gz' \
+    --mdmcleaner --mdmcleaner_db /path/to/mdmcleaner_db
+```
+
+MDMcleaner screens each SAG after FCS-adaptor. SCGS removes contigs flagged
+as `delete`, retains contigs flagged for evaluation, and uses the resulting
+assembly for downstream QC and annotation. The FASTA files and per-contig
+reports are published under `mdmcleaner/<sample_id>/`.
+
+#### Manual review with a known eukaryotic SAG
+
+In `--euk` and `--fungus` mode, FCS-adaptor screens for synthetic sequence.
+For biological contaminants, run FCS-GX on the assembly with a reliable target
+NCBI TaxID and review its report before applying the proposed changes. For
+SAGs with uncertain target taxonomy, review SCGS BlobTools results
+(`--nt_db` and `--blob_db`, with optional UniProt evidence) together with GC
+content, read coverage, and marker genes. Review organellar sequences and
+ambiguous contigs before filtering. Use EukCC with `--eukcc_db` to assess
+assembly quality before and after filtering.
+[FCS-GX documentation](https://github.com/ncbi/fcs/wiki/FCS-GX-quickstart)
+[BlobToolKit paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC7144090/)
+[EukCC paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC7488429/)
+
+Boolean options accept `true` or `false` explicitly (for example,
+`--notrim false` or `--run_cooccurrence_checkm false`). A bare flag enables
+it; invalid values are rejected.
 
 Note that the pipeline will create the following files in your working directory:
 
@@ -137,6 +325,49 @@ By default, the pipeline expects paired-end data. If you have single-end data, y
 ```
 
 It is not possible to run a mixture of single-end and paired-end files in one run.
+
+### `--bulk_abundance`
+
+Supply a merged Sylph `relative_abundance` TSV to report whether the species
+recovered by SCGS or MINIMETA are dominant in each bulk sample. This step is
+disabled by default. See [bulk species dominance](bulk_species_dominance.md)
+for the required taxonomy inputs, thresholds, and examples for both workflows.
+
+## Genome annotation
+
+Both workflows pick the first available annotator for each prokaryotic genome
+in the order PGAP, Bakta, Prokka. SCGS annotates the cleaned assembly, or the
+bacterial bins that pass the quality filters in `mc` mode. SCGS uses Helixer
+when `--helixer_modle_file` is supplied, then MetaEuk when `--metaeuk_db` is
+supplied, and otherwise Augustus. Configure the Augustus species model with
+`--augustus_species`. MINIMETA annotates the final DAS Tool bins.
+KOfam and EggNOG use the selected annotator's proteins when configured.
+
+- **PGAP** requires its annotation and TaxCheck reference data. Prepare both
+  with `--prepare_databases --db_type pgap` and pass the resulting `pgap_db/`
+  directory as `--pgap_dir`. An existing installation can also be used by
+  passing the directory containing `VERSION` and `input-<version>/`.
+  Use a container profile to run PGAP. Nextflow uses
+  `docker.io/ncbi/pgap:2026-06-18.build8602` with reference data from the
+  same release. The workflow
+  requests draft annotations and writes them under `pgap/<id>/`. [Database preparation](configuration/databases.md#prepare-databases) · [NCBI PGAP installation](https://github.com/ncbi/pgap/wiki/Installation)
+- **Bakta** uses the compatible database supplied via `--bakta_db` and writes
+  to `bakta/`. The parameter accepts the database directory itself or the
+  directory containing the downloaded `db/` or `db-light/`.
+- **Prokka** requires no additional database and writes to `prokka/`. Both
+  Prokka and Bakta accept a trusted protein FASTA via `--prokka_proteins`.
+
+With `--gtdb` and GTDB-Tk enabled, the workflows use the reported genus as
+the starting name for PGAP. The container runs TaxCheck and uses the
+high-confidence species name found by ANI for annotation. Genomes without a usable
+genus or a high-confidence ANI match go to Bakta when its database is
+available and to Prokka otherwise. [NCBI PGAP inputs](https://github.com/ncbi/pgap/wiki/Input-Files)
+
+For explicit starting names, supply `--pgap_organism` for the run or
+`--pgap_organisms` for individual genomes. The tab-separated file has the
+header `id<TAB>organism`. Use the SCGS sample ID for an unsplit assembly and
+the FASTA basename without its extension for a final bin. The lookup order is
+the per-ID name, the shared name, and then the GTDB-Tk genus.
 
 ## Reference genomes
 

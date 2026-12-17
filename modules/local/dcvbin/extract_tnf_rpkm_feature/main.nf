@@ -7,23 +7,22 @@ process TNF_RPKM {
     container 'community.wave.seqera.io/library/dcvbin:933d4092ad6a07f0'
 
     input:
-    tuple(meta: Map, fasta_file: Path, bam_file: Path)
+    tuple(meta: Map, fasta_file: Path, bam_files: List<Path>)
 
     output:
-    record(meta: meta, tnf: file('tnf_and_rpkm/*tnf.npz'), rpkm: file('tnf_and_rpkm/*rpkm.npz'))
+    record(meta: meta, tnf: file('tnf_and_rpkm/*tnf.npz'), rpkm: file('tnf_and_rpkm/*rpkm.npz', optional: true))
     topic:
     file('versions.yml') >> 'versions'
 
     script:
-    def args    = task.ext.args ?: ''
-    prefix = task.ext.prefix ?: "${meta.id}"
+    def bam_arg = bam_files ? "--bam_file ${MultiqcTable.quote(bam_files[0].name)}" : ''
     """
 
     mkdir -p tnf_and_rpkm
     python ${projectDir}/bin/dcvbin/myvae/mainfiles/calc_tnf_and_rpkm_2.py \
         -od tnf_and_rpkm \
         -fd "${fasta_file}" \
-        -bam "${bam_file}"
+        ${bam_arg}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

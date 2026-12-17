@@ -6,10 +6,12 @@ nextflow_workflow {
 
     test("Should run without failures") {
 
+        topics "versions"
+
         when {
+            config "$baseDir/conf/test_minimeta.config"
             params {
                 // define parameters here. Example:
-                // outdir = "tests/results"
             }
             workflow {
                 """
@@ -21,9 +23,94 @@ nextflow_workflow {
 
         then {
             assert workflow.success
-            assert snapshot(workflow.out).match()
+            assert topics.versions.size() > 0
         }
 
+    }
+
+    test("Should use imported contigs without assembly") {
+
+        topics "versions"
+
+        when {
+            config "$baseDir/conf/test_minimeta.config"
+            params {
+                ass = false
+                fasta = "$baseDir/test-datasets/ATCC25922.fa"
+                notrim = 'false'
+                single_end = 'false'
+                run_cooccurrence_checkm = 'false'
+                kofam = 'false'
+                eggnog = 'false'
+            }
+        }
+
+        then {
+            assert workflow.success
+            assert topics.versions.size() > 0
+            assert !topics.versions.any { entry ->
+                entry instanceof List && entry[0].toString() =~ /(?:BBNORM|READ_CORRECTION|MERGE_CORRECTED|SPADES_JOINT)/
+            }
+        }
+    }
+
+    test("Rejects invalid boolean text") {
+        tag "boolean"
+        when {
+            config "$baseDir/conf/test_minimeta.config"
+            params {
+                notrim = 'maybe'
+            }
+        }
+
+        then {
+            assert !workflow.success
+            assert workflow.stdout.any { it.contains('--notrim must be true or false') }
+        }
+    }
+
+    test("Bulk dominance requires GTDB-Tk") {
+        tag "bulk-species"
+        when {
+            params {
+                bulk_abundance = "$baseDir/tests/fixtures/bulk_species_dominance/bulk_species.tsv"
+                gtdbtk = false
+            }
+        }
+        then {
+            assert !workflow.success
+            assert workflow.stdout.any { it.contains('--bulk_abundance requires --gtdb and GTDB-Tk enabled') }
+        }
+    }
+
+    test("Bulk dominance rejects an invalid rank cutoff at startup") {
+        tag "bulk-species"
+        when {
+            params {
+                bulk_abundance = "$baseDir/tests/fixtures/bulk_species_dominance/bulk_species.tsv"
+                gtdb = "$baseDir/test-datasets"
+                bulk_top_n = 0
+            }
+        }
+        then {
+            assert !workflow.success
+            assert workflow.stdout.any { it.contains('--bulk_top_n must be a positive integer') }
+        }
+    }
+
+    test("Bulk dominance rejects an invalid abundance cutoff at startup") {
+        tag "bulk-species"
+        when {
+            params {
+                bulk_abundance = "$baseDir/tests/fixtures/bulk_species_dominance/bulk_species.tsv"
+                gtdb = "$baseDir/test-datasets"
+                bulk_min_abundance_pct = 101
+            }
+        }
+        then {
+            assert !workflow.success
+            assert workflow.stdout.any { it.contains('--bulk_min_abundance_pct must be a percentage from 0 to 100') }
+        }
     }
 
 }

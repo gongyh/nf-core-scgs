@@ -11,7 +11,7 @@ process AUGUSTUS {
     tuple(meta: Map, contigs: Path)
 
     output:
-    record(meta: meta, faa: file("${prefix}.aa"), out_put: files("${prefix}*"))
+    record(meta: meta, faa: file("${prefix}.aa"), out_put: files("${prefix}*"), mqc: file('scgs_augustus_mqc.tsv'))
     topic:
     file('versions.yml') >> 'versions'
 
@@ -26,6 +26,10 @@ process AUGUSTUS {
     augustus --species=${params.augustus_species} --gff3=on --uniqueGeneId=true --protein=on --codingseq=on ${prefix}_mask.fasta > ${prefix}.gff
     # generate proteins
     getAnnoFasta.pl ${prefix}.gff
+
+    ${MultiqcTable.header('scgs_augustus', 'AUGUSTUS Gene Prediction', 'Sample\tPredicted protein sequences')}
+    awk -v sample=${MultiqcTable.rowLabel(meta.id.toString())} '/^>/ { proteins++ }
+        END { printf "%s\\t%d\\n", sample, proteins }' "${prefix}.aa" >> scgs_augustus_mqc.tsv
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

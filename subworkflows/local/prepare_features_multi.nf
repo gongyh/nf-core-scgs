@@ -8,9 +8,9 @@ include { SUMMARIZE_FEATURE_MATRIX   } from '../../modules/local/summarize_featu
 
 workflow PREPARE_FEATURES_MULTI {
     take:
-    ch_fasta: Channel<Tuple<Map,Path>>
-    ch_fai: Channel<Tuple<Map,Path>>
-    ch_bams: Channel<Tuple<Map,Path>>
+    ch_fasta: Channel<Tuple>
+    ch_fai: Channel<Tuple>
+    ch_bams: Channel<Tuple>
 
     main:
     ch_published = channel.empty()
@@ -36,7 +36,7 @@ workflow PREPARE_FEATURES_MULTI {
     ch_fasta_file = ch_fasta.map { _meta, fasta -> fasta }
     ch_fai_file = ch_fai.map { _meta, fai -> fai }
 
-    ch_bams_with_bai = ch_bams.map { meta, bam -> tuple(meta, bam, [] as List<Path>) }
+    ch_bams_with_bai = ch_bams.map { meta, bam -> tuple(meta, bam, [] as List) }
 
     ch_coverage_input = ch_bams_with_bai
         .combine(ch_fasta_file)
@@ -65,6 +65,7 @@ workflow PREPARE_FEATURES_MULTI {
 
     emit:
     feature_matrix: Channel<Path> = summarize_feature_matrix.map { result -> result.matrix }
+    feature_mqc: Channel<Path> = summarize_feature_matrix.map { result -> result.mqc }
     coverage_matrix: Value<Path> = merge_coverage.map { result -> result.matrix }
     coverage_mqc: Channel<Path> = ch_coverage_mqc
     published: Channel<Map> = ch_published

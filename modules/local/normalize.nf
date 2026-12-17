@@ -17,7 +17,7 @@ process NORMALIZE {
 
     script:
     def prefix = task.ext.prefix ?: "${meta.id}"
-    def mode = params.bulk ? "bulk" : "mda"
+    def mode = params.get('mode') == 'bulk' ? "bulk" : "mda"
     if (meta.single_end) {
     """
     if [ \"${mode}\" == \"bulk\" ]; then
