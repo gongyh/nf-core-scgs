@@ -4,6 +4,8 @@
     "request_schema": "assets/contracts/request.schema.json",
     "run_schema": "assets/contracts/run.schema.json",
     "parameter_schema": "nextflow_schema.json",
+    "structured_schema": "assets/contracts/structured.schema.json",
+    "structured_tables": "assets/contracts/structured-tables.json",
     "published_index": "pipeline_info/published.json",
     "entrypoints": {
         "scgs.sc": {

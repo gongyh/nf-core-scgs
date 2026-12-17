@@ -741,8 +741,12 @@ summary = [:]
     FASTQC ( read_files_fastqc )
     ch_vendor_versions = FASTQC.out.versions
     ch_multiqc_fastqc = FASTQC.out.zip
-    ch_published = ch_published.mix(FASTQC.out.html.map { result -> [destination: 'fastqc', files: result] })
-    ch_published = ch_published.mix(FASTQC.out.zip.map { result -> [destination: 'fastqc/zips', files: result] })
+    ch_published = ch_published.mix(FASTQC.out.html.map { meta, reports ->
+        [destination: 'fastqc', artifact_id: 'fastqc_report', sample_id: meta.id, single_end: meta.single_end, files: reports]
+    })
+    ch_published = ch_published.mix(FASTQC.out.zip.map { meta, reports ->
+        [destination: 'fastqc/zips', artifact_id: 'fastqc_archive', sample_id: meta.id, single_end: meta.single_end, files: reports]
+    })
 
     // SAVE_REFERENCE
     if ( params.fasta ) {
@@ -981,8 +985,12 @@ summary = [:]
             ctg1000 = fcs_pasa.map { result -> tuple(result.meta, result.cleaned_assembly) }
             ctg = fcs_pasa.map { result -> tuple(result.meta, result.compact_assembly) }
             ch_multiqc_files = ch_multiqc_files.mix(fcs_pasa.map { result -> result.mqc })
-            ch_published = ch_published.mix(fcs_pasa.map { result ->
-                [destination: "fcs_adaptor/${result.meta.id}/pasa", files: result]
+            ch_published = ch_published.mix(fcs_pasa.flatMap { result ->
+                def destination = "fcs_adaptor/${result.meta.id}/pasa"
+                [
+                    [destination: destination, artifact_id: 'cleaned_pasa_assembly', sample_id: result.meta.id, files: result.cleaned_assembly],
+                    [destination: destination, files: [result.compact_assembly, result.adaptor_report, result.log, result.pipeline_args, result.skipped_trims, result.mqc]]
+                ]
             })
         } else {
             ctg1000 = ctg1000_denovo

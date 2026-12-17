@@ -35,8 +35,9 @@ jobs:
       - name: Test the pipeline contract CLI
         run: |
           python3 -m venv "$RUNNER_TEMP/scgs-contract"
-          "$RUNNER_TEMP/scgs-contract/bin/python" -m pip install -r assets/contracts/requirements.txt
+          "$RUNNER_TEMP/scgs-contract/bin/python" -m pip install -r assets/contracts/structured-requirements.txt
           "$RUNNER_TEMP/scgs-contract/bin/python" -m unittest discover -s tests -p test_pipeline_contract.py
+          "$RUNNER_TEMP/scgs-contract/bin/python" -m unittest discover -s tests -p test_scgs_structured.py
 
       - name: Run pipeline with test data
         # nf-core: You can customise CI pipeline run tests as required
@@ -93,6 +94,26 @@ jobs:
           expected = {"contig_feature_matrix", "cleaned_joint_assembly", "multiqc_report"}
           found = {row["artifact_id"] for row in rows if row.get("artifact_id") in expected and Path(row["files"]).is_file()}
           assert found == expected, expected - found
+          PY
+      - name: Verify the structured MINIMETA export
+        run: |
+          python3 -m venv "$RUNNER_TEMP/scgs-structured"
+          cli_python="$RUNNER_TEMP/scgs-structured/bin/python"
+          "$cli_python" -m pip install -r assets/contracts/structured-requirements.txt
+          "$cli_python" bin/scgs_contract.py export results
+          "$cli_python" - <<'PY'
+          import json
+          from pathlib import Path
+
+          import pyarrow.parquet as pq
+
+          output = Path("results")
+          manifest = json.loads((output / "structured/manifest.json").read_text())
+          for name in ("samples", "assembly_contigs", "contig_coverage", "contig_4mer_frequencies", "bin_membership"):
+              entry = manifest["tables"][name]
+              assert entry["state"] == "available", name
+              table = pq.ParquetFile(output / entry["path"])
+              assert table.metadata.num_rows == entry["row_count"], name
           PY
   test_mc:
     name: Run SCGS mc workflow tests

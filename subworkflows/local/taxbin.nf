@@ -55,7 +55,10 @@ workflow TAXBIN {
     }.mix(
         checkm.map { result -> [destination: 'taxbin/checkm', files: [result.txt]] },
         eukcc_dirs.map { directory -> [destination: 'taxbin/eukcc', files: [directory]] },
-        report.map { result -> [destination: 'taxbin', files: [result.table, result.mqc]] }
+        report.flatMap { result -> [
+            [destination: 'taxbin', artifact_id: 'taxbin_summary', files: result.table],
+            [destination: 'taxbin', files: result.mqc]
+        ] }
     )
 
     emit:

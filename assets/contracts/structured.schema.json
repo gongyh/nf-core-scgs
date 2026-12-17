@@ -1,0 +1,166 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/gongyh/nf-core-scgs/schema/structured.schema.json",
+    "title": "SCGS structured output manifest",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["schema_version", "source_index", "manifest_schema", "table_schemas", "artifacts", "tables"],
+    "properties": {
+        "schema_version": {
+            "const": "1.0.0"
+        },
+        "source_index": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
+        },
+        "run_id": {
+            "type": "string",
+            "minLength": 1
+        },
+        "entrypoint": {
+            "enum": ["scgs.sc", "scgs.bulk", "scgs.mc", "minimeta", "prepare_databases"]
+        },
+        "manifest_schema": {
+            "const": "structured/manifest.schema.json"
+        },
+        "table_schemas": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
+        },
+        "artifacts": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/artifact"
+            }
+        },
+        "tables": {
+            "type": "object",
+            "required": [
+                "samples",
+                "assembly_contigs",
+                "bin_membership",
+                "contig_coverage",
+                "contig_4mer_frequencies",
+                "checkm2_quality",
+                "taxbin_quality",
+                "software_versions"
+            ],
+            "additionalProperties": {
+                "$ref": "#/$defs/table"
+            },
+            "propertyNames": {
+                "enum": [
+                    "samples",
+                    "assembly_contigs",
+                    "bin_membership",
+                    "contig_coverage",
+                    "contig_4mer_frequencies",
+                    "checkm2_quality",
+                    "taxbin_quality",
+                    "software_versions"
+                ]
+            }
+        }
+    },
+    "$defs": {
+        "artifact": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "kind", "destination"],
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
+                },
+                "kind": {
+                    "enum": ["file", "directory"]
+                },
+                "destination": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "artifact_id": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "sample_id": {
+                    "type": "string",
+                    "minLength": 1
+                }
+            }
+        },
+        "table": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["state", "sources"],
+            "properties": {
+                "state": {
+                    "enum": ["available", "skipped"]
+                },
+                "sources": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
+                    }
+                },
+                "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
+                },
+                "row_count": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "reason": {
+                    "const": "not_published"
+                }
+            },
+            "allOf": [
+                {
+                    "if": {
+                        "properties": {
+                            "state": {
+                                "const": "available"
+                            }
+                        }
+                    },
+                    "then": {
+                        "required": ["path", "row_count"],
+                        "properties": {
+                            "sources": {
+                                "minItems": 1
+                            }
+                        },
+                        "not": {
+                            "required": ["reason"]
+                        }
+                    },
+                    "else": {
+                        "required": ["reason"],
+                        "properties": {
+                            "sources": {
+                                "maxItems": 0
+                            }
+                        },
+                        "not": {
+                            "anyOf": [
+                                {
+                                    "required": ["path"]
+                                },
+                                {
+                                    "required": ["row_count"]
+                                }
+                            ]
+                        }
+                    }
+                }
+            ]
+        }
+    }
+}

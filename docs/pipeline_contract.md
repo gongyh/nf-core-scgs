@@ -48,3 +48,27 @@ Read `artifacts.<id>.files` in [run.json](../assets/contracts/run.schema.json) t
 The CLI uses exit code 0 for success, 1 for run failure, 2 for request or CLI errors, and 130 for an interrupted run. Errors include a code, a message, and a JSON pointer when the failure identifies a request field. To get the outcome of an existing run, inspect `state` in the JSON returned by `status`.
 
 The pipeline publishes the underlying file index as `results/pipeline_info/published.json`. The stable interface for automated consumers is the contract manifest and its request and run schemas.
+
+## Structured output for automated consumers
+
+Install the export dependencies with `python3 -m pip install -r assets/contracts/structured-requirements.txt`. For a new contract run, add `"structured_output": true` at the top level of the request. After a successful export, `run.json` contains `structured_manifest`. To export an existing local Nextflow output directory that has its publication index, run:
+
+```bash
+python3 bin/scgs_contract.py export results
+```
+
+Read `results/structured/manifest.json` first. It lists published files and directories, stable artifact IDs where available, and the availability, path, row count, and upstream sources of each typed table. Paths in the manifest are relative to the Nextflow output directory. The export includes `manifest.schema.json` and `structured-tables.json`. The latter defines the Parquet columns, types, nullability, units, and the order of the 4-mer vector. Both schemas are also available through `describe`.
+
+| Parquet table                       | Source                                                               |
+| ----------------------------------- | -------------------------------------------------------------------- |
+| `samples`                           | Input sample metadata recorded by FastQC                             |
+| `assembly_contigs`                  | Contig identifiers and lengths from adapter-screened assembly FASTAs |
+| `bin_membership`                    | Contig identifiers in published DAS Tool consensus bin FASTAs        |
+| `contig_coverage`                   | Per-sample MINIMETA depth files                                      |
+| `contig_4mer_frequencies`           | MINIMETA 4-mer frequency CSV                                         |
+| `checkm2_quality`, `taxbin_quality` | CheckM2 and TaxBin quality reports                                   |
+| `software_versions`                 | Collated software versions                                           |
+
+A table with no published source has state `skipped`. A published source with zero rows produces an empty Parquet table. Blank or unavailable quality estimates are null, and numeric zeros remain numeric. Coverage uses the summed depth values as published per sample, so contigs absent from a sample's depth file are absent from the table. FASTA, BAM, plots, reports, and database directories remain accessible through the source inventory.
+
+Exports are published as a unit after validation. If export fails, the analysis files remain available and a contract run reports `STRUCTURED_OUTPUT_FAILED`. An existing `structured/` directory is protected from overwrite.

@@ -253,6 +253,9 @@ def run_pipeline(run_dir, request, params, revision, dirty, contract):
         missing = [name for name, artifact in result["artifacts"].items() if artifact["state"] == "missing"]
         if missing:
             raise ContractError("REQUIRED_ARTIFACT_MISSING", ", ".join(missing))
+        if request.get("structured_output"):
+            manifest = export_structured(output, contract, run=result)
+            result["structured_manifest"] = manifest.relative_to(run_dir).as_posix()
         result["state"] = "succeeded"
         return_code = 0
     except ContractError as error:
@@ -271,6 +274,15 @@ def run_pipeline(run_dir, request, params, revision, dirty, contract):
     return result, return_code
 
 
+def export_structured(output, contract, run=None):
+    from scgs_structured import ExportError, export_results
+
+    try:
+        return export_results(output, contract, ROOT, run)
+    except ExportError as error:
+        raise ContractError("STRUCTURED_OUTPUT_FAILED", str(error)) from error
+
+
 def main():
     parser = argparse.ArgumentParser(description="Discover, validate, and run the SCGS pipeline contract")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -280,11 +292,12 @@ def main():
     run.add_argument("request", type=Path)
     run.add_argument("--run-dir", type=Path, required=True)
     commands.add_parser("status", help="Read run.json").add_argument("run_dir", type=Path)
+    commands.add_parser("export", help="Export a completed Nextflow output directory").add_argument("outdir", type=Path)
     args = parser.parse_args()
     contract = read_json(ROOT / "pipeline.contract.json")
     try:
         if args.command == "describe":
-            schema_keys = ("request_schema", "run_schema", "parameter_schema")
+            schema_keys = ("request_schema", "run_schema", "parameter_schema", "structured_schema", "structured_tables")
             schemas = {key: read_json(ROOT / contract[key]) for key in schema_keys}
             result, code = {**contract, "schemas": schemas}, 0
         elif args.command == "status":
@@ -293,11 +306,22 @@ def main():
             except (OSError, ValueError) as error:
                 raise ContractError("RUN_STATUS_UNREADABLE", str(error)) from error
             code = 0
+        elif args.command == "export":
+            manifest = export_structured(args.outdir, contract)
+            result, code = {"structured_manifest": str(manifest)}, 0
         else:
             request, params, revision, dirty = validate_request(args.request.resolve(), contract)
             if args.command == "validate":
                 result, code = {"valid": True, "entrypoint": request["entrypoint"]}, 0
             else:
+                if request.get("structured_output"):
+                    from scgs_structured import check_dependencies
+
+                    if not check_dependencies():
+                        raise ContractError(
+                            "STRUCTURED_DEPENDENCY_MISSING",
+                            "Install assets/contracts/structured-requirements.txt to enable structured output",
+                        )
                 result, code = run_pipeline(args.run_dir, request, params, revision, dirty, contract)
     except ContractError as error:
         result, code = {"error": error.detail}, 2

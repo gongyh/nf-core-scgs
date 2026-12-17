@@ -320,8 +320,12 @@ summary = [:]
     FASTQC ( read_files_fastqc )
     ch_vendor_versions = FASTQC.out.versions
     ch_multiqc_fastqc = FASTQC.out.zip
-    ch_published = ch_published.mix(FASTQC.out.html.map { result -> [destination: 'fastqc', files: result] })
-    ch_published = ch_published.mix(FASTQC.out.zip.map { result -> [destination: 'fastqc/zips', files: result] })
+    ch_published = ch_published.mix(FASTQC.out.html.map { meta, reports ->
+        [destination: 'fastqc', artifact_id: 'fastqc_report', sample_id: meta.id, single_end: meta.single_end, files: reports]
+    })
+    ch_published = ch_published.mix(FASTQC.out.zip.map { meta, reports ->
+        [destination: 'fastqc/zips', artifact_id: 'fastqc_archive', sample_id: meta.id, single_end: meta.single_end, files: reports]
+    })
 
     // TRIM_GALORE
     trimmed_reads = channel.empty()

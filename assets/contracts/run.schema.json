@@ -50,6 +50,11 @@
         "exit_code": {
             "type": "integer"
         },
+        "structured_manifest": {
+            "type": "string",
+            "const": "results/structured/manifest.json",
+            "description": "Path to the completed structured export, relative to the run directory."
+        },
         "error": {
             "type": "object",
             "required": ["code", "message"],

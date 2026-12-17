@@ -15,6 +15,11 @@
         "params": {
             "type": "object"
         },
+        "structured_output": {
+            "type": "boolean",
+            "default": false,
+            "description": "Export a validated manifest and typed Parquet tables after a successful Nextflow run."
+        },
         "profile": {
             "enum": ["base", "base,docker", "base,podman", "base,apptainer", "base,singularity", "base,conda"],
             "default": "base"
