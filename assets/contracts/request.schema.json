@@ -95,6 +95,9 @@
                 "properties": {
                     "params": {
                         "properties": {
+                            "assemblies": {
+                                "$ref": "nextflow_schema.json#/$defs/input_output_options/properties/assemblies"
+                            },
                             "reads": {
                                 "$ref": "nextflow_schema.json#/$defs/other_options/properties/reads"
                             },
@@ -132,7 +135,10 @@
                                 "$ref": "nextflow_schema.json#/$defs/other_options/properties/bulk_ass_mode"
                             }
                         },
-                        "required": ["reads"],
+                        "oneOf": [
+                            { "required": ["reads"] },
+                            { "required": ["assemblies"] }
+                        ],
                         "additionalProperties": false
                     }
                 }

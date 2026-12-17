@@ -13,6 +13,7 @@ process QUAST_DENOVO {
     contig: Bag<Path>
     euk: Boolean
     fungus: Boolean
+    min_length: Integer
     quast_outdir: String
 
     output:
@@ -27,7 +28,7 @@ process QUAST_DENOVO {
     """
     contigs=\$(ls *.fasta | paste -sd " " -)
     labels=\$(ls *.fasta | sed 's/\\.fasta\$/${label_suffix}/' | paste -sd "," -)
-    quast.py -o $outdir -m 1000 -t ${task.cpus} $euk_cmd --rna-finding -l \$labels --no-sv --no-read-stats \$contigs
+    quast.py -o $outdir -m ${min_length} -t ${task.cpus} $euk_cmd --rna-finding -l \$labels --no-sv --no-read-stats \$contigs
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

@@ -2,7 +2,7 @@
     "schema_version": "1.0.0",
     "tables": {
         "samples": {
-            "description": "Input samples observed by FastQC",
+            "description": "Input samples observed by FastQC or imported as bulk assemblies",
             "primary_key": ["sample_id"],
             "columns": [
                 {

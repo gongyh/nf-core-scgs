@@ -108,8 +108,9 @@ For further reading and documentation see the [FastQC help](http://www.bioinform
 
 `results/fcs_adaptor/` contains the cleaned FASTA, the original adaptor
 report and the screening logs. SCGS groups results by sample and by assembly
-stage (`spades` or `pasa`). MINIMETA writes the joint or imported assembly
-results directly to `fcs_adaptor/`.
+stage (`spades`, `pasa`, or `imported`). The publication index records the
+sample ID and original FASTA URI for each imported assembly. MINIMETA writes
+its joint or imported assembly results directly to `fcs_adaptor/`.
 
 ## MultiQC
 

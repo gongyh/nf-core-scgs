@@ -48,6 +48,19 @@ class PipelineContractTest(unittest.TestCase):
         self.assertEqual(raised.exception.detail["code"], "FASTA_REQUIRED")
         self.assertEqual(raised.exception.detail["field"], "/params/fasta")
 
+    def test_bulk_import_uses_dedicated_artifact_and_rejects_mixed_inputs(self):
+        sheet = self.directory / "assemblies.csv"
+        sheet.write_text("sample,assembly\nisolate,contigs.fasta\n")
+        _, params, _, _ = self.validate("scgs.bulk", {"assemblies": sheet.name})
+        self.assertEqual(params, {"assemblies": str(sheet)})
+        rules = self.contract["entrypoints"]["scgs.bulk"]["artifacts"]
+        self.assertTrue(cli.artifact_condition(rules["cleaned_imported_assembly"], params))
+        self.assertFalse(cli.artifact_condition(rules["cleaned_spades_assembly"], params))
+
+        with self.assertRaises(cli.ContractError) as raised:
+            self.validate("scgs.bulk", {"assemblies": sheet.name, "reads": "*_R{1,2}.fastq.gz"})
+        self.assertEqual(raised.exception.detail["code"], "INVALID_REQUEST")
+
     def test_paired_reads_require_both_mates(self):
         (self.directory / "sample_R2.fastq.gz").unlink()
         with self.assertRaises(cli.ContractError) as raised:

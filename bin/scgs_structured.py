@@ -71,6 +71,8 @@ def normalize_index(rows, output):
                 if samples.get(sample_id) not in (None, single_end):
                     raise ExportError(f"Conflicting sequencing layouts for sample {sample_id}")
                 samples[sample_id] = single_end
+        elif artifact_id == "cleaned_imported_assembly" and sample_id:
+            samples.setdefault(sample_id, None)
 
         paths = set(indexed_paths(files, output))
         if artifact_id and not paths:
@@ -172,6 +174,7 @@ def rows_from_source(table_id, source, output, columns):
 def table_sources(artifacts):
     tagged_tables = {
         "cleaned_spades_assembly": "assembly_contigs",
+        "cleaned_imported_assembly": "assembly_contigs",
         "cleaned_joint_assembly": "assembly_contigs",
         "cleaned_pasa_assembly": "assembly_contigs",
         "contig_depth": "contig_coverage",
@@ -262,7 +265,11 @@ def export_results(output, contract, project, run=None):
         sources["samples"] = [
             artifact
             for artifact in artifacts
-            if artifact.get("sample_id") in samples and artifact["destination"] in {"fastqc", "fastqc/zips"}
+            if artifact.get("sample_id") in samples
+            and (
+                artifact["destination"] in {"fastqc", "fastqc/zips"}
+                or artifact.get("artifact_id") == "cleaned_imported_assembly"
+            )
         ]
         manifest = {
             "schema_version": catalog["schema_version"],

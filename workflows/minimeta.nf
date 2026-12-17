@@ -66,12 +66,12 @@ def helpMessage() {
     """.stripIndent()
 }
 
-def display_header(summary, custom_runName, single_end, annotation_summary) {
+def display_header(summary, custom_runName, single_end, annotation_summary, read_pattern) {
     // Header log info
     log.info nfcoreHeader()
     //def summary = [:]
     summary['Run Name']         = custom_runName ?: workflow.runName
-    summary['Reads']            = params.reads
+    summary['Reads']            = read_pattern
     summary['Data Type']        = single_end ? 'Single-End' : 'Paired-End'
     summary['Workflow']         = 'minimeta'
     summary['Genome annotation'] = annotation_summary
@@ -171,7 +171,7 @@ workflow MINIMETA {
  * SET UP CONFIGURATION VARIABLES
  */
 // default values
-params.reads = "data/*{1,2}.fastq.gz"
+params.reads = null
 params.outdir = "./results"
 params.awsregion = "eu-west-1"
 params.awsqueue = "default"
@@ -269,6 +269,7 @@ ch_output_docs = channel.fromPath("$baseDir/docs/output.md")
 /*
  * Create a channel for input read files
  */
+read_pattern = params.reads ?: "data/*{1,2}.fastq.gz"
 if(params.readPaths){
     if(single_end){
         read_files_fastqc = channel.from(params.readPaths, checkIfExists: false)
@@ -289,7 +290,7 @@ if(params.readPaths){
     }
 } else {
     if (single_end) {
-        read_files_fastqc = channel.fromFilePairs(params.reads, size:1, checkIfExists: false)
+        read_files_fastqc = channel.fromFilePairs(read_pattern, size:1, checkIfExists: false)
             .map { it ->
                 def meta = [:];
                 meta.id = it[0].replaceFirst(~/\.[^\.]+$/, '');
@@ -298,7 +299,7 @@ if(params.readPaths){
         read_files_trimming = read_files_fastqc
 
     } else {
-        read_files_fastqc = channel.fromFilePairs(params.reads, size:2, checkIfExists: false)
+        read_files_fastqc = channel.fromFilePairs(read_pattern, size:2, checkIfExists: false)
             .map { it ->
                 def meta = [:];
                 meta.id = it[0].replaceFirst(~/\.[^\.]+$/, '');
@@ -311,7 +312,7 @@ if(params.readPaths){
 summary = [:]
 
 
-    display_header(summary, custom_runName, single_end, annotation_options.summary)
+    display_header(summary, custom_runName, single_end, annotation_options.summary, read_pattern)
     ch_published = channel.empty()
     ch_multiqc_files = channel.empty()
 
@@ -554,7 +555,7 @@ summary = [:]
             ch_checkm2_report = checkm2_cooccurrence.map { result -> result.txt }
             ch_metabuli_tax_clean = ch_metabuli_taxonomy.map { _meta, tax -> tax }
             ch_extracted_bins = extract_bins.map { result -> result.bins }
-            ch_all_reads = channel.fromPath(params.reads.toString().replace('{1,2}', '*')).collect()
+            ch_all_reads = channel.fromPath(read_pattern.toString().replace('{1,2}', '*')).collect()
             PREPARE_REASSEMBLY_TARGETS(ch_checkm2_report, ch_metabuli_tax_clean, ch_extracted_bins)
             POST_BINNING_REASSEMBLY(PREPARE_REASSEMBLY_TARGETS.out.targets_dir, ch_all_reads)
             ch_multiqc_files = ch_multiqc_files.mix(POST_BINNING_REASSEMBLY.out.mqc)

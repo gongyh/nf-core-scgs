@@ -17,6 +17,7 @@ from referencing import Registry, Resource
 ROOT = Path(__file__).resolve().parents[1]
 INPUT_PATHS = {
     "fasta": "file",
+    "assemblies": "file",
     "checkm2_db": "directory",
     "eukcc_db": "directory",
     "gtdb": "directory",
@@ -120,6 +121,7 @@ def validate_request(path, contract):
 
     if (
         request["entrypoint"] == "scgs.bulk"
+        and "assemblies" not in params
         and params.get("ass", True)
         and params.get("bulk_ass_mode") == "meta"
         and params.get("single_end")
@@ -148,6 +150,10 @@ def checkout_revision():
 
 
 def artifact_condition(rules, params):
+    if any(key not in params for key in rules.get("when_present", [])):
+        return False
+    if any(key in params for key in rules.get("when_absent", [])):
+        return False
     for key, expected in rules.get("when", {}).items():
         if isinstance(expected, bool):
             if params.get(key, True) != expected:
@@ -195,6 +201,11 @@ def collect_artifacts(contract, entrypoint, params, output):
                 if not isinstance(sample_id, str) or not sample_id:
                     raise ContractError("INVALID_OUTPUT_INDEX", f"Invalid sample ID for {name}")
                 file["sample_id"] = sample_id
+            if "source_path" in row:
+                source_path = row["source_path"]
+                if not isinstance(source_path, str) or not source_path:
+                    raise ContractError("INVALID_OUTPUT_INDEX", f"Invalid source path for {name}")
+                file["source_path"] = source_path
             if file not in files:
                 files.append(file)
         files.sort(key=lambda file: (file.get("sample_id", ""), file["path"]))

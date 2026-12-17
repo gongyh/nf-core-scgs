@@ -47,9 +47,14 @@
                 },
                 "cleaned_spades_assembly": {
                     "required": true,
+                    "when_absent": ["assemblies"],
                     "when": {
                         "ass": true
                     }
+                },
+                "cleaned_imported_assembly": {
+                    "required": true,
+                    "when_present": ["assemblies"]
                 },
                 "software_versions": {
                     "required": false
@@ -177,6 +182,10 @@
         "cleaned_spades_assembly": {
             "kind": "file",
             "description": "Per-sample SPAdes assembly after adapter screening"
+        },
+        "cleaned_imported_assembly": {
+            "kind": "file",
+            "description": "Imported bulk assembly after adapter screening"
         },
         "cleaned_joint_assembly": {
             "kind": "file",

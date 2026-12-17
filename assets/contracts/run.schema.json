@@ -139,6 +139,10 @@
                 "sample_id": {
                     "type": "string",
                     "minLength": 1
+                },
+                "source_path": {
+                    "type": "string",
+                    "minLength": 1
                 }
             }
         }

@@ -33,6 +33,11 @@ python3 bin/scgs_contract.py validate request.json
 
 The CLI resolves local input paths relative to the request file. A paired-end glob has a wildcard before the two mate alternatives, followed by a literal suffix. A single-end request uses `single_end: true` and a glob without braces. For database preparation, set `params.databases` to an explicit list such as `["checkm2", "eukcc"]`. To require a particular code revision, supply its full Git commit SHA in `pipeline_revision` and use a clean checkout of that commit.
 
+For `scgs.bulk` with existing genome assemblies, set `params.assemblies` to
+the assembly CSV. The cleaned FASTAs appear as `cleaned_imported_assembly`
+with `sample_id` and `source_path`. The CSV format is documented in the
+[SCGS usage guide](usage.md#existing-bulk-assemblies).
+
 The `describe` response includes the request and run schemas, the structured manifest schema, and the Parquet table definitions. For external request validation, register the `parameter_schema` document under `nextflow_schema.json`, relative to the request schema's `$id`. Use `contract_version` for requests and run responses, `schema_version` for the structured manifest and tables, and `pipeline_revision` for the Git commit recorded by the run.
 
 ## Run and read results

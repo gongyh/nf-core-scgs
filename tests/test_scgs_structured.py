@@ -76,6 +76,19 @@ class StructuredOutputTest(unittest.TestCase):
         self.assertEqual(kmer["frequencies"].to_pylist()[0], [1.0] + [0.0] * 255)
         self.assertEqual(kmer.schema.metadata[b"scgs.schema_version"], b"1.0.0")
 
+    def test_exports_imported_assembly_without_fastqc(self):
+        self.publish(
+            "fcs_adaptor/isolate/imported/isolate.ctg1000.fasta",
+            ">chromosome_1\nACTG\n",
+            artifact_id="cleaned_imported_assembly",
+            sample_id="isolate",
+        )
+        manifest = self.export()
+        self.assertEqual(self.table(manifest, "samples").to_pylist(), [{"sample_id": "isolate", "single_end": None}])
+        contigs = self.table(manifest, "assembly_contigs")
+        self.assertEqual(contigs["sample_id"].to_pylist(), ["isolate"])
+        self.assertEqual(contigs["contig_id"].to_pylist(), ["chromosome_1"])
+
     def test_inventory_retains_database_directory_and_marks_tables_skipped(self):
         database = self.output / "checkm2_db"
         database.mkdir()
