@@ -167,8 +167,7 @@
             "properties": {
                 "reads": {
                     "type": "string",
-                    "default": "data/*{1,2}.fastq.gz",
-                    "description": "Raw sequencing reads."
+                    "description": "Raw sequencing reads. When omitted, workflows that use reads look for data/*{1,2}.fastq.gz."
                 },
                 "single_end": {
                     "type": "boolean",
