@@ -10,6 +10,9 @@ lint:
   actions_ci: False
   local_component_structure: False
   included_configs: False
+  multiqc_config:
+    # The report uses this repository's GitHub release and documentation URLs.
+    - report_comment
   files_unchanged:
     - .github/workflows/linting.yml
     - .prettierignore
