@@ -383,7 +383,10 @@ summary = [:]
     fcs_adaptor = FCS_FCSADAPTOR(ch_raw_contig, fcs_options.mode, fcs_options.min_length, 'minimeta')
     ch_contig = fcs_adaptor.map { result -> tuple(result.meta, result.cleaned_assembly) }
     ch_multiqc_files = ch_multiqc_files.mix(fcs_adaptor.map { result -> result.mqc })
-    ch_published = ch_published.mix(fcs_adaptor.map { result -> [destination: 'fcs_adaptor', files: result] })
+    ch_published = ch_published.mix(fcs_adaptor.flatMap { result -> [
+        [destination: 'fcs_adaptor', artifact_id: 'cleaned_joint_assembly', files: result.cleaned_assembly],
+        [destination: 'fcs_adaptor', files: [result.adaptor_report, result.log, result.pipeline_args, result.skipped_trims, result.mqc]]
+    ] })
 
     //BOWTIE2_REMAP
     bowtie2_remap = BOWTIE2_REMAP(ch_contig)
@@ -502,7 +505,10 @@ summary = [:]
     das_tool = DAS_TOOL(ch_assembly, ch_s2b_list)
     ch_bins_dir = das_tool.map { result -> result.bins }
     ch_multiqc_files = ch_multiqc_files.mix(das_tool.map { result -> result.mqc })
-    ch_published = ch_published.mix(das_tool.map { result -> [destination: 'binning/das_tool', files: result] })
+    ch_published = ch_published.mix(das_tool.flatMap { result -> [
+        [destination: 'binning/das_tool', artifact_id: 'consensus_bins', files: result.bins],
+        [destination: 'binning/das_tool', files: result.mqc]
+    ] })
 
     ch_bin_files = ch_bins_dir.flatMap { bin_dir ->
         file(bin_dir).listFiles().findAll { entry -> entry.name.endsWith('.fa') }
@@ -516,7 +522,10 @@ summary = [:]
         gtdbtk = GTDBTK(ch_bins_for_gtdb, gtdb)
         if (gtdb.isDirectory()) ch_annotation_taxa = gtdbtk.map { result -> result.taxa }
         ch_multiqc_files = ch_multiqc_files.mix(gtdbtk.map { result -> result.mqc_tsv }.ifEmpty([]))
-        ch_published = ch_published.mix(gtdbtk.map { result -> [destination: 'gtdb', files: result] })
+        ch_published = ch_published.mix(gtdbtk.flatMap { result -> [
+            [destination: 'gtdb', artifact_id: 'gtdbtk_results', files: result.out],
+            [destination: 'gtdb', files: [result.taxa, result.mqc_tsv]]
+        ] })
         if (bulk_abundance) {
             bulk_dominance = BULK_SPECIES_DOMINANCE(
                 bulk_abundance,
@@ -533,7 +542,10 @@ summary = [:]
         checkm2 = CHECKM2(ch_bins_for_checkm2, 'fa', checkm2_db)
         ch_multiqc_checkm2 = checkm2.map { result -> result.mqc_tsv }
         ch_multiqc_files = ch_multiqc_files.mix(ch_multiqc_checkm2)
-        ch_published = ch_published.mix(checkm2.map { result -> [destination: 'CheckM2', files: result] })
+        ch_published = ch_published.mix(checkm2.flatMap { result -> [
+            [destination: 'CheckM2', artifact_id: 'checkm2_report', files: result.txt],
+            [destination: 'CheckM2', files: result.mqc_tsv]
+        ] })
         if (BooleanParams.value(params, 'run_cooccurrence_checkm') && params.metabuli_db) {
             ch_checkm2_report = checkm2_cooccurrence.map { result -> result.txt }
             ch_metabuli_tax_clean = ch_metabuli_taxonomy.map { _meta, tax -> tax }
@@ -606,7 +618,10 @@ summary = [:]
             .collectFile(name: 'collated_versions.yml', newLine: true)
     ch_software_versions = GET_SOFTWARE_VERSIONS( ch_versions_yml )
     ch_multiqc_versions = ch_software_versions.map { result -> result.mqc_yml }
-    ch_published = ch_published.mix(ch_software_versions.map { result -> [destination: 'pipeline_info', files: [result.yml, result.mqc_yml]] })
+    ch_published = ch_published.mix(ch_software_versions.flatMap { result -> [
+        [destination: 'pipeline_info', artifact_id: 'software_versions', files: result.yml],
+        [destination: 'pipeline_info', files: result.mqc_yml]
+    ] })
 
     // MODULE: MULTIQC
     workflow_summary = create_workflow_summary(summary)
@@ -633,7 +648,9 @@ summary = [:]
         ch_multiqc_custom_config.toList(),
         ch_multiqc_logo.toList()
     )
-    ch_published = ch_published.mix(MULTIQC.out.report.map { result -> [destination: 'MultiQC', files: result] })
+    ch_published = ch_published.mix(MULTIQC.out.report.map { result ->
+        [destination: 'MultiQC', artifact_id: 'multiqc_report', files: result]
+    })
     ch_published = ch_published.mix(MULTIQC.out.data.map { result -> [destination: 'MultiQC', files: result] })
     ch_published = ch_published.mix(MULTIQC.out.plots.map { result -> [destination: 'MultiQC', files: result] })
     ch_published = ch_published.mix(MULTIQC.out.versions.map { result -> [destination: 'MultiQC', files: result] })

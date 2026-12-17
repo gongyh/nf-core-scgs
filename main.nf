@@ -162,6 +162,9 @@ workflow {
 output {
     pipeline_results {
         path { result -> "${result.destination}/" }
+        index {
+            path 'pipeline_info/published.json'
+        }
     }
 }
 

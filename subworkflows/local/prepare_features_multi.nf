@@ -61,7 +61,10 @@ workflow PREPARE_FEATURES_MULTI {
         .combine(kmer_count.map { result -> tuple(result.kmer, result.csv) })
         .combine(prodigal.map { result -> result.gff })
     summarize_feature_matrix = SUMMARIZE_FEATURE_MATRIX(ch_feature_input)
-    ch_published = ch_published.mix(summarize_feature_matrix.map { result -> [destination: 'feature_matrix', files: result] })
+    ch_published = ch_published.mix(summarize_feature_matrix.flatMap { result -> [
+        [destination: 'feature_matrix', artifact_id: 'contig_feature_matrix', files: result.matrix],
+        [destination: 'feature_matrix', files: result.mqc]
+    ] })
 
     emit:
     feature_matrix: Channel<Path> = summarize_feature_matrix.map { result -> result.matrix }

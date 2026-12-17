@@ -1,0 +1,167 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/gongyh/nf-core-scgs/schema/run.schema.json",
+    "title": "SCGS run result",
+    "type": "object",
+    "required": [
+        "contract_version",
+        "run_id",
+        "entrypoint",
+        "pipeline_revision",
+        "pipeline_dirty",
+        "profile",
+        "state",
+        "started_at",
+        "artifacts"
+    ],
+    "additionalProperties": false,
+    "properties": {
+        "contract_version": {
+            "const": "1.0.0"
+        },
+        "run_id": {
+            "type": "string",
+            "format": "uuid"
+        },
+        "entrypoint": {
+            "enum": ["scgs.sc", "scgs.bulk", "scgs.mc", "minimeta", "prepare_databases"]
+        },
+        "pipeline_revision": {
+            "type": ["string", "null"],
+            "pattern": "^[0-9a-f]{40}$"
+        },
+        "pipeline_dirty": {
+            "type": ["boolean", "null"]
+        },
+        "profile": {
+            "type": "string"
+        },
+        "state": {
+            "enum": ["running", "succeeded", "failed", "interrupted"]
+        },
+        "started_at": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "finished_at": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "exit_code": {
+            "type": "integer"
+        },
+        "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "additionalProperties": false,
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "field": {
+                    "type": "string"
+                }
+            }
+        },
+        "artifacts": {
+            "type": "object",
+            "additionalProperties": {
+                "$ref": "#/$defs/artifact"
+            }
+        }
+    },
+    "$defs": {
+        "artifact": {
+            "type": "object",
+            "required": ["state", "files"],
+            "additionalProperties": false,
+            "properties": {
+                "state": {
+                    "enum": ["available", "skipped", "missing"]
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/file"
+                    }
+                }
+            },
+            "allOf": [
+                {
+                    "if": {
+                        "properties": {
+                            "state": {
+                                "const": "available"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "files": {
+                                "minItems": 1
+                            }
+                        }
+                    },
+                    "else": {
+                        "required": ["reason"],
+                        "properties": {
+                            "files": {
+                                "maxItems": 0
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "file": {
+            "type": "object",
+            "required": ["path", "kind"],
+            "additionalProperties": false,
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "kind": {
+                    "enum": ["file", "directory"]
+                },
+                "sample_id": {
+                    "type": "string",
+                    "minLength": 1
+                }
+            }
+        }
+    },
+    "allOf": [
+        {
+            "if": {
+                "properties": {
+                    "state": {
+                        "enum": ["succeeded", "failed", "interrupted"]
+                    }
+                }
+            },
+            "then": {
+                "required": ["finished_at"]
+            }
+        },
+        {
+            "if": {
+                "properties": {
+                    "state": {
+                        "enum": ["failed", "interrupted"]
+                    }
+                }
+            },
+            "then": {
+                "required": ["error"]
+            }
+        }
+    ]
+}

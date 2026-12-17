@@ -955,8 +955,12 @@ summary = [:]
         ctg1000_denovo = fcs_spades.map { result -> tuple(result.meta, result.cleaned_assembly) }
         ctg_denovo = fcs_spades.map { result -> tuple(result.meta, result.compact_assembly) }
         ch_multiqc_files = ch_multiqc_files.mix(fcs_spades.map { result -> result.mqc })
-        ch_published = ch_published.mix(fcs_spades.map { result ->
-            [destination: "fcs_adaptor/${result.meta.id}/spades", files: result]
+        ch_published = ch_published.mix(fcs_spades.flatMap { result ->
+            def destination = "fcs_adaptor/${result.meta.id}/spades"
+            [
+                [destination: destination, artifact_id: 'cleaned_spades_assembly', sample_id: result.meta.id, files: result.cleaned_assembly],
+                [destination: destination, files: [result.compact_assembly, result.adaptor_report, result.log, result.pipeline_args, result.skipped_trims, result.mqc]]
+            ]
         })
 
         if (pasa_enabled) {
@@ -1122,7 +1126,10 @@ summary = [:]
             checkm2_db
         )
         ch_multiqc_checkm2 = checkm2.map { result -> result.mqc_tsv }
-        ch_published = ch_published.mix(checkm2.map { result -> [destination: 'CheckM2', files: result] })
+        ch_published = ch_published.mix(checkm2.flatMap { result -> [
+            [destination: 'CheckM2', artifact_id: 'checkm2_report', files: result.txt],
+            [destination: 'CheckM2', files: result.mqc_tsv]
+        ] })
     }
 
     contig_taxonomy = channel.empty()
@@ -1361,7 +1368,7 @@ summary = [:]
                 [destination: "binning/mc_eukaryotic/${result.meta.id}", files: [result.representatives, result.clusters, result.skani]]
             },
             mc_das.map { result ->
-                [destination: "binning/mc_das_tool/${result.meta.id}", files: result.bins]
+                [destination: "binning/mc_das_tool/${result.meta.id}", artifact_id: 'consensus_bins', sample_id: result.meta.id, files: result.bins]
             }
         )
         final_genomes = mc_das
@@ -1379,7 +1386,10 @@ summary = [:]
         gtdbtk = GTDBTK(ch_final_fastas, gtdb)
         if (gtdb.isDirectory()) ch_annotation_taxa = gtdbtk.map { result -> result.taxa }
         ch_multiqc_gtdb = gtdbtk.map { result -> result.mqc_tsv }
-        ch_published = ch_published.mix(gtdbtk.map { result -> [destination: 'gtdb', files: result] })
+        ch_published = ch_published.mix(gtdbtk.flatMap { result -> [
+            [destination: 'gtdb', artifact_id: 'gtdbtk_results', files: result.out],
+            [destination: 'gtdb', files: [result.taxa, result.mqc_tsv]]
+        ] })
         if (bulk_abundance) {
             bulk_dominance = BULK_SPECIES_DOMINANCE(
                 bulk_abundance,
@@ -1462,7 +1472,10 @@ summary = [:]
             .collectFile(name: 'collated_versions.yml', newLine: true)
     )
     ch_multiqc_versions = software_versions.map { result -> result.mqc_yml }
-    ch_published = ch_published.mix(software_versions.map { result -> [destination: 'pipeline_info', files: [result.yml, result.mqc_yml]] })
+    ch_published = ch_published.mix(software_versions.flatMap { result -> [
+        [destination: 'pipeline_info', artifact_id: 'software_versions', files: result.yml],
+        [destination: 'pipeline_info', files: result.mqc_yml]
+    ] })
 
     // MODULE: MULTIQC
     workflow_summary = create_workflow_summary(summary)
@@ -1495,7 +1508,9 @@ summary = [:]
         ch_multiqc_custom_config.toList(),
         ch_multiqc_logo.toList()
     )
-    ch_published = ch_published.mix(MULTIQC.out.report.map { result -> [destination: 'MultiQC', files: result] })
+    ch_published = ch_published.mix(MULTIQC.out.report.map { result ->
+        [destination: 'MultiQC', artifact_id: 'multiqc_report', files: result]
+    })
     ch_published = ch_published.mix(MULTIQC.out.data.map { result -> [destination: 'MultiQC', files: result] })
     ch_published = ch_published.mix(MULTIQC.out.plots.map { result -> [destination: 'MultiQC', files: result] })
     ch_published = ch_published.mix(MULTIQC.out.versions.map { result -> [destination: 'MultiQC', files: result] })

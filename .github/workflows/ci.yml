@@ -32,12 +32,28 @@ jobs:
         with:
           version: "${{ matrix.NXF_VER }}"
 
+      - name: Test the pipeline contract CLI
+        run: |
+          python3 -m venv "$RUNNER_TEMP/scgs-contract"
+          "$RUNNER_TEMP/scgs-contract/bin/python" -m pip install -r assets/contracts/requirements.txt
+          "$RUNNER_TEMP/scgs-contract/bin/python" -m unittest discover -s tests -p test_pipeline_contract.py
+
       - name: Run pipeline with test data
         # nf-core: You can customise CI pipeline run tests as required
         # For example: adding multiple test runs with different parameters
         # Remember that you can parallelise this by using strategy.matrix
         run: |
           nextflow run ${GITHUB_WORKSPACE} -profile test,docker
+      - name: Check the SCGS artifact index
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          rows = json.loads(Path("results/pipeline_info/published.json").read_text())
+          reports = [row["files"] for row in rows if row.get("artifact_id") == "multiqc_report"]
+          assert reports and all(Path(report).is_file() for report in reports)
+          PY
   test_minimeta:
     name: Run minimeta workflow tests
     runs-on: ubuntu-latest
@@ -67,6 +83,17 @@ jobs:
         # Remember that you can parallelise this by using strategy.matrix
         run: |
           nextflow run ${GITHUB_WORKSPACE} -profile test_minimeta,docker
+      - name: Check the MINIMETA artifact index
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          rows = json.loads(Path("results/pipeline_info/published.json").read_text())
+          expected = {"contig_feature_matrix", "cleaned_joint_assembly", "multiqc_report"}
+          found = {row["artifact_id"] for row in rows if row.get("artifact_id") in expected and Path(row["files"]).is_file()}
+          assert found == expected, expected - found
+          PY
   test_mc:
     name: Run SCGS mc workflow tests
     runs-on: ubuntu-latest
