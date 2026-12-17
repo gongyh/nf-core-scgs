@@ -135,10 +135,7 @@
                                 "$ref": "nextflow_schema.json#/$defs/other_options/properties/bulk_ass_mode"
                             }
                         },
-                        "oneOf": [
-                            { "required": ["reads"] },
-                            { "required": ["assemblies"] }
-                        ],
+                        "oneOf": [{ "required": ["reads"] }, { "required": ["assemblies"] }],
                         "additionalProperties": false
                     }
                 }
