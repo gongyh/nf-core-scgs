@@ -101,6 +101,12 @@ workflow {
         exit 1, '--mdmcleaner is available in SCGS prokaryotic SAG assembly mode'
     }
     ch_published = channel.empty()
+    if (!BooleanParams.value(params, 'help')) {
+        Provenance.start(workflow, params, log)
+        workflow.onComplete = {
+            Provenance.finish(workflow, params, log)
+        }
+    }
 
     if (BooleanParams.value(params, 'prepare_databases')) {
         // Show help message

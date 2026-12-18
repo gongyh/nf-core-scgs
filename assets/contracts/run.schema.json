@@ -55,6 +55,13 @@
             "const": "results/structured/manifest.json",
             "description": "Path to the completed structured export, relative to the run directory."
         },
+        "provenance": {
+            "const": "results/pipeline_info/provenance.json",
+            "description": "Path to the run provenance document, relative to the run directory."
+        },
+        "provenance_error": {
+            "type": "string"
+        },
         "error": {
             "type": "object",
             "required": ["code", "message"],

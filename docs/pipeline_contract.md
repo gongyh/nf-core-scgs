@@ -34,6 +34,8 @@ The server uses the checkout directory as the default base for relative input pa
 | `get_run_status`    | `run_id`                                                 | Poll for submitted, running, succeeded, failed, or interrupted status. |
 | `get_results`       | `run_id`                                                 | Locate published artifacts and the optional structured manifest.       |
 | `query_table`       | `run_id`, `table`, optional `columns`, `offset`, `limit` | Read selected Parquet columns in pages of up to 1,000 rows.            |
+| `get_provenance`    | `run_id`                                                 | Read the run provenance document.                                      |
+| `verify_provenance` | `run_id`                                                 | Recalculate recorded file and database checksums.                      |
 
 Call `describe_pipeline` to obtain the complete request schema. Use the same request object as the CLI example below, with `structured_output: true` if you want to query Parquet tables. After `submit_run`, keep the returned `run_id` and poll `get_run_status` until it reaches a terminal state. Background analysis continues if the MCP client disconnects. Reconnect using the same `--runs-dir` to recover its status.
 
@@ -52,6 +54,22 @@ For an example Parquet query after a successful structured export, call `query_t
 ```
 
 Pass the returned `next_offset` to fetch the next page. A null value means the table has no more rows. A skipped table returns its reason.
+
+## Run provenance
+
+Local Nextflow runs automatically create `pipeline_info/provenance.json` and its versioned JSON Schema. The Contract CLI and MCP also record provenance for failed or interrupted runs, and include the relative `provenance` path in the run status when available.
+
+The document identifies the pipeline revision and effective parameters, the Nextflow session and execution profile, input files (including assemblies referenced in a CSV), reference databases, software environments, and published output files. Local regular files are hashed using SHA-256. The structured export is included when generated during a Contract run. Inputs that cannot be read from the launch host have a null checksum and a reason.
+
+The database preparation workflow writes `database.manifest.json` inside each published database directory. The manifest records known upstream release and source information, evidence from version files, and the SHA-256 of each database file. Later runs reuse these manifests, including when the selected database is a subdirectory of a prepared database. Files for an external database without a manifest are hashed at launch. A missing upstream release is represented by null.
+
+Nextflow data lineage is enabled and stored under `pipeline_info/lineage/`. The pinned `nf-prov@1.7.0` plugin generates a Workflow Run RO-Crate document at the output root (`ro-crate-metadata.json`). The output root is important because the crate references its published data. The plugin must be available in the Nextflow plugin cache for offline runs.
+
+The task trace includes container references and resource requests. For pinned container references the digest is recorded directly. For Docker and Podman, locally inspectable image IDs and repository digests are recorded with their evidence type. Conda packages are collected from locally accessible environments identified by Nextflow lineage. Environment details that are unavailable on the launch host remain unknown.
+
+For local provenance collection, Python 3.9 or newer must be available as `python3` on the Nextflow launch host. The collector uses the Python standard library. With remote-only output storage, the native Nextflow reports and lineage provide the available provenance. The SCGS checksum collector operates on a locally accessible output directory.
+
+Use the MCP tools `get_provenance` and `verify_provenance` with the returned run ID. Verification reads the local files and databases again, so large datasets may take time. The response counts matching, mismatched, unavailable, and unexpected files. A missing checksum or unavailable file prevents a fully verified result.
 
 ## Discover and validate a request
 

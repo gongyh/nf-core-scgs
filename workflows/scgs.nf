@@ -732,6 +732,19 @@ if (import_assemblies) {
     }
 }
 
+if (import_assemblies) {
+    imported_contigs = imported_contigs.map { meta, assembly ->
+        Provenance.recordSample(meta.id.toString(), [assembly])
+        tuple(meta, assembly)
+    }
+} else {
+    read_files_fastqc = read_files_fastqc.map { meta, reads ->
+        Provenance.recordSample(meta.id.toString(), reads)
+        tuple(meta, reads)
+    }
+    read_files_trimming = read_files_fastqc
+}
+
 refs_fna = []
 panta_db = channel.empty()
 if (pasa_enabled) {

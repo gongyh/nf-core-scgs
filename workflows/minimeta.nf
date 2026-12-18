@@ -309,6 +309,12 @@ if(params.readPaths){
     }
 }
 
+read_files_fastqc = read_files_fastqc.map { meta, reads ->
+    Provenance.recordSample(meta.id.toString(), reads)
+    tuple(meta, reads)
+}
+read_files_trimming = read_files_fastqc
+
 summary = [:]
 
 

@@ -1,0 +1,130 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/gongyh/nf-core-scgs/schema/provenance.schema.json",
+    "title": "SCGS run provenance",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+        "schema_version",
+        "pipeline",
+        "execution",
+        "parameters",
+        "inputs",
+        "databases",
+        "outputs",
+        "software",
+        "lineage"
+    ],
+    "properties": {
+        "schema_version": {
+            "const": "1.0.0"
+        },
+        "pipeline": {
+            "type": "object",
+            "required": ["name", "version", "revision", "dirty"],
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": ["string", "null"]
+                },
+                "revision": {
+                    "type": ["string", "null"]
+                },
+                "dirty": {
+                    "type": ["boolean", "null"]
+                }
+            }
+        },
+        "execution": {
+            "type": "object",
+            "required": ["entrypoint", "run_id", "state", "started_at"],
+            "properties": {
+                "entrypoint": {
+                    "enum": ["scgs.sc", "scgs.bulk", "scgs.mc", "minimeta", "prepare_databases"]
+                },
+                "run_id": {
+                    "type": "string"
+                },
+                "state": {
+                    "enum": ["running", "succeeded", "failed", "interrupted"]
+                },
+                "started_at": {
+                    "type": ["string", "null"]
+                },
+                "finished_at": {
+                    "type": ["string", "null"]
+                }
+            }
+        },
+        "parameters": {
+            "type": "object"
+        },
+        "inputs": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/file"
+            }
+        },
+        "outputs": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/file"
+            }
+        },
+        "databases": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["path"],
+                "properties": {
+                    "path": {
+                        "type": "string"
+                    },
+                    "files": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/$defs/file"
+                        }
+                    },
+                    "manifest": {
+                        "$ref": "#/$defs/file"
+                    }
+                }
+            }
+        },
+        "software": {
+            "type": "object"
+        },
+        "lineage": {
+            "type": "object"
+        }
+    },
+    "$defs": {
+        "file": {
+            "type": "object",
+            "required": ["path", "sha256"],
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "sha256": {
+                    "type": ["string", "null"],
+                    "pattern": "^[0-9a-f]{64}$"
+                },
+                "size_bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "mtime_ns": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            }
+        }
+    }
+}

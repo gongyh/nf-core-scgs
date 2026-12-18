@@ -4,6 +4,7 @@ import glob
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -13,6 +14,8 @@ from uuid import uuid4
 
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
+
+import scgs_provenance as provenance
 
 ROOT = Path(__file__).resolve().parents[1]
 INPUT_PATHS = {
@@ -257,7 +260,15 @@ def run_pipeline(run_dir, request, params, revision, dirty, contract, *, run_id=
     result_schema = read_json(ROOT / contract["run_schema"])
     write_status(status_path, result)
     return_code = 1
+    capture = {
+        "entrypoint": entrypoint, "run_id": result["run_id"], "profile": profile,
+        "started_at": result["started_at"], "parameters": nextflow_params,
+        "project_dir": str(ROOT), "launch_dir": str(run_dir), "revision": revision,
+        "pipeline_dirty": dirty,
+    }
     try:
+        snapshot = provenance.initial_record(capture)
+        provenance.write_json(run_dir / "provenance-start.json", snapshot)
         command = ["nextflow", "-log", "nextflow.log", "run", str(ROOT)]
         command.extend(["-profile", profile, "-params-file", str(parameter_path)])
         with (run_dir / "console.log").open("w", encoding="utf-8") as log:
@@ -284,6 +295,22 @@ def run_pipeline(run_dir, request, params, revision, dirty, contract, *, run_id=
         result["error"] = {"code": "INTERRUPTED", "message": "Interrupted while running Nextflow"}
         return_code = 130
     result["finished_at"] = timestamp()
+    try:
+        path = output / provenance.PROVENANCE
+        if not path.is_file():
+            if (run_dir / "provenance-start.json").is_file():
+                provenance.write_json(path, provenance.read_json(run_dir / "provenance-start.json"))
+            else:
+                provenance.initial_record(capture, output)
+        shutil.copyfile(provenance.SCHEMA, path.with_name("provenance.schema.json"))
+        final = provenance.finish_record(output, {
+            key: value for key, value in result.items()
+            if key in {"run_id", "state", "finished_at", "exit_code", "error"}
+        })
+        validate_schema(final, read_json(ROOT / contract["provenance_schema"]))
+        result["provenance"] = path.relative_to(run_dir).as_posix()
+    except (OSError, ValueError, ContractError) as error:
+        result["provenance_error"] = str(error)
     validate_schema(result, result_schema)
     write_status(status_path, result)
     return result, return_code
@@ -299,7 +326,8 @@ def export_structured(output, contract, run=None):
 
 
 def describe_contract(contract):
-    schema_keys = ("request_schema", "run_schema", "parameter_schema", "structured_schema", "structured_tables")
+    schema_keys = ("request_schema", "run_schema", "parameter_schema", "structured_schema", "structured_tables",
+                   "provenance_schema")
     return {**contract, "schemas": {key: read_json(ROOT / contract[key]) for key in schema_keys}}
 
 

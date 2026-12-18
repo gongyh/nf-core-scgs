@@ -39,6 +39,7 @@ jobs:
           "$RUNNER_TEMP/scgs-contract/bin/python" -m unittest discover -s tests -p test_pipeline_contract.py
           "$RUNNER_TEMP/scgs-contract/bin/python" -m unittest discover -s tests -p test_scgs_structured.py
           "$RUNNER_TEMP/scgs-contract/bin/python" -m unittest discover -s tests -p test_scgs_mcp.py
+          "$RUNNER_TEMP/scgs-contract/bin/python" -m unittest discover -s tests -p test_scgs_provenance.py
 
       - name: Run pipeline with test data
         # nf-core: You can customise CI pipeline run tests as required
@@ -55,6 +56,10 @@ jobs:
           rows = json.loads(Path("results/pipeline_info/published.json").read_text())
           reports = [row["files"] for row in rows if row.get("artifact_id") == "multiqc_report"]
           assert reports and all(Path(report).is_file() for report in reports)
+          provenance = json.loads(Path("results/pipeline_info/provenance.json").read_text())
+          assert provenance["execution"]["state"] == "succeeded"
+          assert Path("results/ro-crate-metadata.json").is_file()
+          assert Path("results/pipeline_info/lineage").is_dir()
           PY
   test_minimeta:
     name: Run minimeta workflow tests

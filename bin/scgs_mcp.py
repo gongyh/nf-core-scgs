@@ -13,6 +13,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import scgs_contract as cli
+import scgs_provenance as provenance
 
 ROOT = cli.ROOT
 DEFAULT_RUNS = ROOT / "results" / "mcp-runs"
@@ -247,6 +248,34 @@ def create_server(runs_dir, input_dir):
         job = invoke(find_job, runs_dir, run_id)
         status = invoke(read_job_status, job)
         return invoke(query, job, status, contract, table, columns, offset, limit)
+
+    def load_provenance(run_id):
+        job = find_job(runs_dir, run_id)
+        status = read_job_status(job)
+        output = (job / "run" / "results").resolve()
+        path = (output / provenance.PROVENANCE).resolve()
+        if not path.is_relative_to(output) or not path.is_file():
+            raise cli.ContractError("PROVENANCE_UNAVAILABLE", "This run has no recorded provenance")
+        try:
+            record = provenance.read_json(path)
+            cli.validate_schema(record, cli.read_json(ROOT / contract["provenance_schema"]))
+        except (OSError, ValueError) as error:
+            raise cli.ContractError("PROVENANCE_UNREADABLE", str(error)) from error
+        if record["execution"]["run_id"] != run_id and status["state"] not in {"submitted", "running"}:
+            raise cli.ContractError("PROVENANCE_MISMATCH", "Provenance run ID does not match the requested run")
+        return record, output
+
+    @server.tool(annotations=read_only)
+    def get_provenance(run_id: str) -> dict[str, Any]:
+        """Read versioned provenance for a SCGS run, including data identities and execution metadata."""
+        record, _ = invoke(load_provenance, run_id)
+        return record
+
+    @server.tool(annotations=read_only)
+    def verify_provenance(run_id: str) -> dict[str, Any]:
+        """Recalculate recorded input, output and reference database SHA-256 checksums."""
+        record, output = invoke(load_provenance, run_id)
+        return {"run_id": run_id, **provenance.verify(record, output)}
 
     return server
 
