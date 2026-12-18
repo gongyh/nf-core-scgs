@@ -7,7 +7,7 @@ process BULK_SPECIES_DOMINANCE {
     time 1.h
 
     conda 'conda-forge::python=3.11.5'
-    container 'docker.io/library/python:3.11.5-slim'
+    container 'quay.io/biocontainers/python:3.11'
 
     input:
     bulk_abundance: Path

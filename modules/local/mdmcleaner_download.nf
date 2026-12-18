@@ -5,7 +5,7 @@ process MDMCLEANER_DBDOWNLOAD {
     label 'process_single'
 
     conda 'conda-forge::python=3.12'
-    container 'docker.io/library/python:3.12.12-slim'
+    container 'quay.io/biocontainers/python:3.12.12'
 
     output:
     record(db: file('mdmcleaner_db', type: 'dir'))
