@@ -66,12 +66,12 @@ def helpMessage() {
     """.stripIndent()
 }
 
-def display_header(summary, custom_runName, single_end, annotation_summary) {
+def display_header(summary, custom_runName, single_end, annotation_summary, read_pattern) {
     // Header log info
     log.info nfcoreHeader()
     //def summary = [:]
     summary['Run Name']         = custom_runName ?: workflow.runName
-    summary['Reads']            = params.reads
+    summary['Reads']            = read_pattern
     summary['Data Type']        = single_end ? 'Single-End' : 'Paired-End'
     summary['Workflow']         = 'minimeta'
     summary['Genome annotation'] = annotation_summary
@@ -171,7 +171,7 @@ workflow MINIMETA {
  * SET UP CONFIGURATION VARIABLES
  */
 // default values
-params.reads = "data/*{1,2}.fastq.gz"
+params.reads = null
 params.outdir = "./results"
 params.awsregion = "eu-west-1"
 params.awsqueue = "default"
@@ -218,8 +218,7 @@ if (params.fasta && !file(params.fasta).exists()) exit 1, "Fasta file not found:
 // Configure Checkm2 database
 checkm2_db = false
 if (params.checkm2_db) {
-    checkm2_db  = file(params.checkm2_db)
-    if ( !checkm2_db.exists() ) exit 1, "CheckM2 database not found: ${params.checkm2_db}"
+    checkm2_db = CheckM2Params.resolve(params.checkm2_db)
 } else {
     checkm2_db = file("/dev/null")
 }
@@ -269,6 +268,7 @@ ch_output_docs = channel.fromPath("$baseDir/docs/output.md")
 /*
  * Create a channel for input read files
  */
+read_pattern = params.reads ?: "data/*{1,2}.fastq.gz"
 if(params.readPaths){
     if(single_end){
         read_files_fastqc = channel.from(params.readPaths, checkIfExists: false)
@@ -289,7 +289,7 @@ if(params.readPaths){
     }
 } else {
     if (single_end) {
-        read_files_fastqc = channel.fromFilePairs(params.reads, size:1, checkIfExists: false)
+        read_files_fastqc = channel.fromFilePairs(read_pattern, size:1, checkIfExists: false)
             .map { it ->
                 def meta = [:];
                 meta.id = it[0].replaceFirst(~/\.[^\.]+$/, '');
@@ -298,7 +298,7 @@ if(params.readPaths){
         read_files_trimming = read_files_fastqc
 
     } else {
-        read_files_fastqc = channel.fromFilePairs(params.reads, size:2, checkIfExists: false)
+        read_files_fastqc = channel.fromFilePairs(read_pattern, size:2, checkIfExists: false)
             .map { it ->
                 def meta = [:];
                 meta.id = it[0].replaceFirst(~/\.[^\.]+$/, '');
@@ -308,10 +308,16 @@ if(params.readPaths){
     }
 }
 
+read_files_fastqc = read_files_fastqc.map { meta, reads ->
+    Provenance.recordSample(meta.id.toString(), reads)
+    tuple(meta, reads)
+}
+read_files_trimming = read_files_fastqc
+
 summary = [:]
 
 
-    display_header(summary, custom_runName, single_end, annotation_options.summary)
+    display_header(summary, custom_runName, single_end, annotation_options.summary, read_pattern)
     ch_published = channel.empty()
     ch_multiqc_files = channel.empty()
 
@@ -320,8 +326,12 @@ summary = [:]
     FASTQC ( read_files_fastqc )
     ch_vendor_versions = FASTQC.out.versions
     ch_multiqc_fastqc = FASTQC.out.zip
-    ch_published = ch_published.mix(FASTQC.out.html.map { result -> [destination: 'fastqc', files: result] })
-    ch_published = ch_published.mix(FASTQC.out.zip.map { result -> [destination: 'fastqc/zips', files: result] })
+    ch_published = ch_published.mix(FASTQC.out.html.map { meta, reports ->
+        [destination: 'fastqc', artifact_id: 'fastqc_report', sample_id: meta.id, single_end: meta.single_end, files: reports]
+    })
+    ch_published = ch_published.mix(FASTQC.out.zip.map { meta, reports ->
+        [destination: 'fastqc/zips', artifact_id: 'fastqc_archive', sample_id: meta.id, single_end: meta.single_end, files: reports]
+    })
 
     // TRIM_GALORE
     trimmed_reads = channel.empty()
@@ -383,7 +393,10 @@ summary = [:]
     fcs_adaptor = FCS_FCSADAPTOR(ch_raw_contig, fcs_options.mode, fcs_options.min_length, 'minimeta')
     ch_contig = fcs_adaptor.map { result -> tuple(result.meta, result.cleaned_assembly) }
     ch_multiqc_files = ch_multiqc_files.mix(fcs_adaptor.map { result -> result.mqc })
-    ch_published = ch_published.mix(fcs_adaptor.map { result -> [destination: 'fcs_adaptor', files: result] })
+    ch_published = ch_published.mix(fcs_adaptor.flatMap { result -> [
+        [destination: 'fcs_adaptor', artifact_id: 'cleaned_joint_assembly', files: result.cleaned_assembly],
+        [destination: 'fcs_adaptor', files: [result.adaptor_report, result.log, result.pipeline_args, result.skipped_trims, result.mqc]]
+    ] })
 
     //BOWTIE2_REMAP
     bowtie2_remap = BOWTIE2_REMAP(ch_contig)
@@ -441,7 +454,7 @@ summary = [:]
                 }
                 .collect()
                 .filter { bin_files -> !bin_files.isEmpty() }
-            checkm2_cooccurrence = CHECKM2_COOCCURRENCE(ch_cooccurrence_bins, 'fa', file(params.checkm2_db))
+            checkm2_cooccurrence = CHECKM2_COOCCURRENCE(ch_cooccurrence_bins, 'fa', checkm2_db)
             ch_multiqc_files = ch_multiqc_files.mix(checkm2_cooccurrence.map { result -> result.mqc_tsv }.collect().ifEmpty([]))
             ch_published = ch_published.mix(checkm2_cooccurrence.map { result -> [destination: 'CheckM2', files: result] })
         } else {
@@ -502,7 +515,10 @@ summary = [:]
     das_tool = DAS_TOOL(ch_assembly, ch_s2b_list)
     ch_bins_dir = das_tool.map { result -> result.bins }
     ch_multiqc_files = ch_multiqc_files.mix(das_tool.map { result -> result.mqc })
-    ch_published = ch_published.mix(das_tool.map { result -> [destination: 'binning/das_tool', files: result] })
+    ch_published = ch_published.mix(das_tool.flatMap { result -> [
+        [destination: 'binning/das_tool', artifact_id: 'consensus_bins', files: result.bins],
+        [destination: 'binning/das_tool', files: result.mqc]
+    ] })
 
     ch_bin_files = ch_bins_dir.flatMap { bin_dir ->
         file(bin_dir).listFiles().findAll { entry -> entry.name.endsWith('.fa') }
@@ -516,7 +532,10 @@ summary = [:]
         gtdbtk = GTDBTK(ch_bins_for_gtdb, gtdb)
         if (gtdb.isDirectory()) ch_annotation_taxa = gtdbtk.map { result -> result.taxa }
         ch_multiqc_files = ch_multiqc_files.mix(gtdbtk.map { result -> result.mqc_tsv }.ifEmpty([]))
-        ch_published = ch_published.mix(gtdbtk.map { result -> [destination: 'gtdb', files: result] })
+        ch_published = ch_published.mix(gtdbtk.flatMap { result -> [
+            [destination: 'gtdb', artifact_id: 'gtdbtk_results', files: result.out],
+            [destination: 'gtdb', files: [result.taxa, result.mqc_tsv]]
+        ] })
         if (bulk_abundance) {
             bulk_dominance = BULK_SPECIES_DOMINANCE(
                 bulk_abundance,
@@ -533,12 +552,15 @@ summary = [:]
         checkm2 = CHECKM2(ch_bins_for_checkm2, 'fa', checkm2_db)
         ch_multiqc_checkm2 = checkm2.map { result -> result.mqc_tsv }
         ch_multiqc_files = ch_multiqc_files.mix(ch_multiqc_checkm2)
-        ch_published = ch_published.mix(checkm2.map { result -> [destination: 'CheckM2', files: result] })
+        ch_published = ch_published.mix(checkm2.flatMap { result -> [
+            [destination: 'CheckM2', artifact_id: 'checkm2_report', files: result.txt],
+            [destination: 'CheckM2', files: result.mqc_tsv]
+        ] })
         if (BooleanParams.value(params, 'run_cooccurrence_checkm') && params.metabuli_db) {
             ch_checkm2_report = checkm2_cooccurrence.map { result -> result.txt }
             ch_metabuli_tax_clean = ch_metabuli_taxonomy.map { _meta, tax -> tax }
             ch_extracted_bins = extract_bins.map { result -> result.bins }
-            ch_all_reads = channel.fromPath(params.reads.toString().replace('{1,2}', '*')).collect()
+            ch_all_reads = channel.fromPath(read_pattern.toString().replace('{1,2}', '*')).collect()
             PREPARE_REASSEMBLY_TARGETS(ch_checkm2_report, ch_metabuli_tax_clean, ch_extracted_bins)
             POST_BINNING_REASSEMBLY(PREPARE_REASSEMBLY_TARGETS.out.targets_dir, ch_all_reads)
             ch_multiqc_files = ch_multiqc_files.mix(POST_BINNING_REASSEMBLY.out.mqc)
@@ -606,7 +628,10 @@ summary = [:]
             .collectFile(name: 'collated_versions.yml', newLine: true)
     ch_software_versions = GET_SOFTWARE_VERSIONS( ch_versions_yml )
     ch_multiqc_versions = ch_software_versions.map { result -> result.mqc_yml }
-    ch_published = ch_published.mix(ch_software_versions.map { result -> [destination: 'pipeline_info', files: [result.yml, result.mqc_yml]] })
+    ch_published = ch_published.mix(ch_software_versions.flatMap { result -> [
+        [destination: 'pipeline_info', artifact_id: 'software_versions', files: result.yml],
+        [destination: 'pipeline_info', files: result.mqc_yml]
+    ] })
 
     // MODULE: MULTIQC
     workflow_summary = create_workflow_summary(summary)
@@ -633,7 +658,9 @@ summary = [:]
         ch_multiqc_custom_config.toList(),
         ch_multiqc_logo.toList()
     )
-    ch_published = ch_published.mix(MULTIQC.out.report.map { result -> [destination: 'MultiQC', files: result] })
+    ch_published = ch_published.mix(MULTIQC.out.report.map { result ->
+        [destination: 'MultiQC', artifact_id: 'multiqc_report', files: result]
+    })
     ch_published = ch_published.mix(MULTIQC.out.data.map { result -> [destination: 'MultiQC', files: result] })
     ch_published = ch_published.mix(MULTIQC.out.plots.map { result -> [destination: 'MultiQC', files: result] })
     ch_published = ch_published.mix(MULTIQC.out.versions.map { result -> [destination: 'MultiQC', files: result] })

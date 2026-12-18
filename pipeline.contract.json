@@ -1,0 +1,241 @@
+{
+    "pipeline": "gongyh/nf-core-scgs",
+    "contract_version": "1.0.0",
+    "request_schema": "assets/contracts/request.schema.json",
+    "run_schema": "assets/contracts/run.schema.json",
+    "parameter_schema": "nextflow_schema.json",
+    "structured_schema": "assets/contracts/structured.schema.json",
+    "structured_tables": "assets/contracts/structured-tables.json",
+    "provenance_schema": "assets/contracts/provenance.schema.json",
+    "provenance": "pipeline_info/provenance.json",
+    "published_index": "pipeline_info/published.json",
+    "entrypoints": {
+        "scgs.sc": {
+            "nextflow_params": {
+                "mode": "sc",
+                "minimeta": false,
+                "prepare_databases": false
+            },
+            "artifacts": {
+                "multiqc_report": {
+                    "required": true
+                },
+                "cleaned_spades_assembly": {
+                    "required": true,
+                    "when": {
+                        "ass": true
+                    }
+                },
+                "software_versions": {
+                    "required": false
+                },
+                "checkm2_report": {
+                    "required": false
+                },
+                "gtdbtk_results": {
+                    "required": false
+                }
+            }
+        },
+        "scgs.bulk": {
+            "nextflow_params": {
+                "mode": "bulk",
+                "minimeta": false,
+                "prepare_databases": false
+            },
+            "artifacts": {
+                "multiqc_report": {
+                    "required": true
+                },
+                "cleaned_spades_assembly": {
+                    "required": true,
+                    "when_absent": ["assemblies"],
+                    "when": {
+                        "ass": true
+                    }
+                },
+                "cleaned_imported_assembly": {
+                    "required": true,
+                    "when_present": ["assemblies"]
+                },
+                "software_versions": {
+                    "required": false
+                },
+                "checkm2_report": {
+                    "required": false
+                },
+                "gtdbtk_results": {
+                    "required": false
+                }
+            }
+        },
+        "scgs.mc": {
+            "nextflow_params": {
+                "mode": "mc",
+                "minimeta": false,
+                "prepare_databases": false
+            },
+            "artifacts": {
+                "multiqc_report": {
+                    "required": true
+                },
+                "cleaned_spades_assembly": {
+                    "required": true,
+                    "when": {
+                        "ass": true
+                    }
+                },
+                "consensus_bins": {
+                    "required": false
+                },
+                "software_versions": {
+                    "required": false
+                },
+                "checkm2_report": {
+                    "required": false
+                },
+                "gtdbtk_results": {
+                    "required": false
+                }
+            }
+        },
+        "minimeta": {
+            "nextflow_params": {
+                "minimeta": true,
+                "prepare_databases": false
+            },
+            "artifacts": {
+                "multiqc_report": {
+                    "required": true
+                },
+                "cleaned_joint_assembly": {
+                    "required": true
+                },
+                "contig_feature_matrix": {
+                    "required": true
+                },
+                "consensus_bins": {
+                    "required": true
+                },
+                "software_versions": {
+                    "required": false
+                },
+                "checkm2_report": {
+                    "required": false
+                },
+                "gtdbtk_results": {
+                    "required": false
+                }
+            }
+        },
+        "prepare_databases": {
+            "nextflow_params": {
+                "minimeta": false,
+                "prepare_databases": true
+            },
+            "artifacts": {
+                "database_bakta": {
+                    "required": true,
+                    "when": {
+                        "databases": "bakta"
+                    }
+                },
+                "database_checkm2": {
+                    "required": true,
+                    "when": {
+                        "databases": "checkm2"
+                    }
+                },
+                "database_eggnog": {
+                    "required": true,
+                    "when": {
+                        "databases": "eggnog"
+                    }
+                },
+                "database_eukcc": {
+                    "required": true,
+                    "when": {
+                        "databases": "eukcc"
+                    }
+                },
+                "database_gtdb": {
+                    "required": true,
+                    "when": {
+                        "databases": "gtdb"
+                    }
+                },
+                "database_kofam": {
+                    "required": true,
+                    "when": {
+                        "databases": "kofam"
+                    }
+                },
+                "software_versions": {
+                    "required": false
+                }
+            }
+        }
+    },
+    "artifacts": {
+        "multiqc_report": {
+            "kind": "file",
+            "description": "MultiQC report"
+        },
+        "cleaned_spades_assembly": {
+            "kind": "file",
+            "description": "Per-sample SPAdes assembly after adapter screening"
+        },
+        "cleaned_imported_assembly": {
+            "kind": "file",
+            "description": "Imported bulk assembly after adapter screening"
+        },
+        "cleaned_joint_assembly": {
+            "kind": "file",
+            "description": "Joint or imported assembly after adapter screening"
+        },
+        "contig_feature_matrix": {
+            "kind": "file",
+            "description": "MINIMETA contig coverage and 4-mer CSV"
+        },
+        "consensus_bins": {
+            "kind": "directory",
+            "description": "DAS Tool consensus bin directory"
+        },
+        "database_bakta": {
+            "kind": "directory",
+            "description": "Prepared bakta resource"
+        },
+        "database_checkm2": {
+            "kind": "directory",
+            "description": "Prepared checkm2 resource"
+        },
+        "database_eggnog": {
+            "kind": "directory",
+            "description": "Prepared eggnog resource"
+        },
+        "database_eukcc": {
+            "kind": "directory",
+            "description": "Prepared eukcc resource"
+        },
+        "database_gtdb": {
+            "kind": "directory",
+            "description": "Prepared gtdb resource"
+        },
+        "database_kofam": {
+            "kind": "directory",
+            "description": "Prepared kofam resource"
+        },
+        "software_versions": {
+            "kind": "file",
+            "description": "Collated software versions YAML"
+        },
+        "checkm2_report": {
+            "kind": "file",
+            "description": "CheckM2 quality estimates TSV"
+        },
+        "gtdbtk_results": {
+            "kind": "directory",
+            "description": "GTDB-Tk classification outputs"
+        }
+    }
+}

@@ -28,6 +28,12 @@
                     "default": "./results",
                     "fa_icon": "fas fa-folder-open"
                 },
+                "assemblies": {
+                    "type": "string",
+                    "format": "file-path",
+                    "minLength": 1,
+                    "description": "SCGS bulk CSV with sample and assembly columns. Supply an existing FASTA per sample. Relative FASTA paths are resolved from the CSV directory."
+                },
                 "bulk_abundance": {
                     "type": "string",
                     "format": "file-path",
@@ -161,8 +167,7 @@
             "properties": {
                 "reads": {
                     "type": "string",
-                    "default": "data/*{1,2}.fastq.gz",
-                    "description": "Raw sequencing reads."
+                    "description": "Raw sequencing reads. When omitted, workflows that use reads look for data/*{1,2}.fastq.gz."
                 },
                 "single_end": {
                     "type": "boolean",
@@ -452,7 +457,7 @@
                 },
                 "checkm2_db": {
                     "type": "string",
-                    "description": "Path of CheckM2 database."
+                    "description": "Path to a CheckM2 .dmnd file or a directory containing uniref100.KO.1.dmnd."
                 },
                 "blob_db": {
                     "type": "string",

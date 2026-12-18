@@ -82,7 +82,7 @@ Set `--fcs_adaptor_mode prok` or `--fcs_adaptor_mode euk` to override it.
 
 | Mode                  | Input                                                         |
 | --------------------- | ------------------------------------------------------------- |
-| `--mode bulk`         | Reads from a pure culture.                                    |
+| `--mode bulk`         | Pure-culture reads or existing assemblies.                    |
 | `--mode sc` (default) | Single-cell reads for single amplified genome (SAG) analysis. |
 | `--mode mc`           | Multi-cell reads for single-sample mini-metagenome analysis.  |
 
@@ -167,6 +167,33 @@ For `--mode bulk`, choose the SPAdes strategy with `--bulk_ass_mode`.
 
 Replace `--mg` in bulk assembly commands with `--bulk_ass_mode meta`.
 [SPAdes 3.15.5 options](https://github.com/ablab/spades/blob/v3.15.5/README.md#basicopt)
+
+#### Existing bulk assemblies
+
+Use `--mode bulk --assemblies assemblies.csv` to start from existing
+genome assemblies. Give each sample one FASTA or gzip-compressed FASTA.
+Sample IDs must be unique and use letters, digits, periods, underscores,
+or hyphens, starting with a letter or digit. Resolve relative FASTA paths
+from the directory containing the CSV.
+
+```csv
+sample,assembly
+isolate_01,assemblies/isolate_01.fna
+isolate_02,assemblies/isolate_02.fasta.gz
+```
+
+```bash
+nextflow run . -profile base,docker --mode bulk --assemblies assemblies.csv \
+    --outdir results/bulk
+```
+
+The imported assemblies run through FCS-adaptor, QUAST without a reference,
+and the configured genome quality and annotation tools. Optional FCS-GX
+uses the CSV sample IDs to match the TaxID table. The default minimum
+contig length after adapter screening is 1,000 bp. Set
+`--fcs_adaptor_min_length` to retain shorter contigs. Use `--assemblies`
+on its own for input. FASTQ inputs (`--reads` and `--readPaths`) select the
+read-processing path.
 
 #### Bulk DNA decontamination
 
@@ -348,7 +375,7 @@ KOfam and EggNOG use the selected annotator's proteins when configured.
   directory as `--pgap_dir`. An existing installation can also be used by
   passing the directory containing `VERSION` and `input-<version>/`.
   Use a container profile to run PGAP. Nextflow uses
-  `docker.io/ncbi/pgap:2026-06-18.build8602` with reference data from the
+  `quay.io/scgs/pgap:2026-06-18.build8602` with reference data from the
   same release. The workflow
   requests draft annotations and writes them under `pgap/<id>/`. [Database preparation](configuration/databases.md#prepare-databases) · [NCBI PGAP installation](https://github.com/ncbi/pgap/wiki/Installation)
 - **Bakta** uses the compatible database supplied via `--bakta_db` and writes

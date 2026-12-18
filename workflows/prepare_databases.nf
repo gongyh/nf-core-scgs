@@ -63,21 +63,21 @@ workflow PREPARE_DATABASES {
     // CheckM2 database
     if (db_types.contains("all") || db_types.contains("checkm2")) {
         checkm2_download = CHECKM2_DBDOWNLOAD()
-        ch_published = ch_published.mix(checkm2_download.map { result -> [destination: '.', files: result.db] })
+        ch_published = ch_published.mix(checkm2_download.map { result -> [destination: '.', artifact_id: 'database_checkm2', files: result.db] })
         log.info "Prepared CheckM2 database: ${params.outdir}/checkm2_db"
     }
 
     // KOfam database
     if (db_types.contains("all") || db_types.contains("kofam")) {
         kofam_download = KOFAM_DBDOWNLOAD()
-        ch_published = ch_published.mix(kofam_download.map { result -> [destination: '.', files: result.db] })
+        ch_published = ch_published.mix(kofam_download.map { result -> [destination: '.', artifact_id: 'database_kofam', files: result.db] })
         log.info "Prepared KOfam database: ${params.outdir}/kofam_db"
     }
 
     // EggNOG database
     if (db_types.contains("all") || db_types.contains("eggnog")) {
         eggnog_download = EGGNOG_DBDOWNLOAD()
-        ch_published = ch_published.mix(eggnog_download.map { result -> [destination: '.', files: result.db] })
+        ch_published = ch_published.mix(eggnog_download.map { result -> [destination: '.', artifact_id: 'database_eggnog', files: result.db] })
         log.info "Prepared EggNOG database: ${params.outdir}/eggnog_db"
     }
 
@@ -105,7 +105,7 @@ workflow PREPARE_DATABASES {
     // GTDB database
     if (db_types.contains("all") || db_types.contains("gtdb")) {
         gtdb_download = GTDB_DBDOWNLOAD()
-        ch_published = ch_published.mix(gtdb_download.map { result -> [destination: '.', files: result.db] })
+        ch_published = ch_published.mix(gtdb_download.map { result -> [destination: '.', artifact_id: 'database_gtdb', files: result.db] })
         log.info "Prepared GTDB database: ${params.outdir}/gtdb_db"
     }
 
@@ -143,7 +143,7 @@ workflow PREPARE_DATABASES {
     // Bakta database
     if (db_types.contains("all") || db_types.contains("bakta")) {
         bakta_download = BAKTA_DBDOWNLOAD()
-        ch_published = ch_published.mix(bakta_download.map { result -> [destination: '.', files: result.db] })
+        ch_published = ch_published.mix(bakta_download.map { result -> [destination: '.', artifact_id: 'database_bakta', files: result.db] })
         log.info "Prepared Bakta database: ${params.outdir}/bakta_db"
     }
 
@@ -164,7 +164,7 @@ workflow PREPARE_DATABASES {
     // EukCC database
     if (db_types.contains("all") || db_types.contains("eukcc")) {
         eukcc_download = EUKCC_DBDOWNLOAD()
-        ch_published = ch_published.mix(eukcc_download.map { result -> [destination: '.', files: result.db] })
+        ch_published = ch_published.mix(eukcc_download.map { result -> [destination: '.', artifact_id: 'database_eukcc', files: result.db] })
         log.info "Prepared EukCC database: ${params.outdir}/eukcc_db"
     }
 
@@ -187,7 +187,10 @@ workflow PREPARE_DATABASES {
             .unique()
             .collectFile(name: 'collated_versions.yml', newLine: true)
     )
-    ch_published = ch_published.mix(software_versions.map { result -> [destination: 'pipeline_info', files: [result.yml, result.mqc_yml]] })
+    ch_published = ch_published.mix(software_versions.flatMap { result -> [
+        [destination: 'pipeline_info', artifact_id: 'software_versions', files: result.yml],
+        [destination: 'pipeline_info', files: result.mqc_yml]
+    ] })
 
     log.info "Database preparation completed. All databases saved to: ${params.outdir}"
 

@@ -9,6 +9,7 @@ def helpMessage() {
     Input options:
     --reads <glob>                Input reads glob (default: data/*{1,2}.fastq.gz)
     --readPaths <list>            Structured sample/read list supplied in a Nextflow config
+    --assemblies <csv>            Existing bulk assemblies (sample,assembly columns)
     --single_end                  Treat input reads as single-end
     --mode <bulk|sc|mc>           Select pure-culture bulk, single-cell (default), or multi-cell mini-meta
                                     mc requires at least one available binning method
@@ -123,14 +124,17 @@ def helpMessage() {
     """.stripIndent()
 }
 
-def display_header(summary, custom_runName, single_end, mode) {
+def display_header(summary, custom_runName, single_end, mode, read_pattern) {
     // Header log info
     log.info nfcoreHeader()
     //def summary = [:]
     summary['Run Name']         = custom_runName ?: workflow.runName
-    summary['Reads']            = params.reads
-    summary['Fasta Ref']        = params.fasta
-    summary['Data Type']        = single_end ? 'Single-End' : 'Paired-End'
+    if (!params.assemblies) {
+        summary['Reads']        = read_pattern
+        summary['Fasta Ref']    = params.fasta
+        summary['Data Type']    = single_end ? 'Single-End' : 'Paired-End'
+        summary['Trimming Step'] = BooleanParams.value(params, 'notrim') ? 'Skipped' : 'Trim Galore'
+    }
     summary['Mode']             = mode
     if (params.bulk_abundance) {
         summary['Bulk profile'] = params.bulk_abundance
@@ -142,11 +146,6 @@ def display_header(summary, custom_runName, single_end, mode) {
     summary['Working dir']      = workflow.workDir
     summary['Script dir']       = workflow.projectDir
     summary['User']             = workflow.userName
-    if( BooleanParams.value(params, 'notrim') ){
-        summary['Trimming Step'] = 'Skipped'
-    } else {
-        summary["Trimming Step"] = 'Trim Glore'
-    }
     if(workflow.profile == 'awsbatch'){
         summary['AWS Region']    = params.awsregion
         summary['AWS Queue']     = params.awsqueue
@@ -273,7 +272,8 @@ workflow SCGS {
  */
 
 // default values
-params.reads = "data/*{1,2}.fastq.gz"
+params.reads = null
+params.assemblies = null
 params.fasta = false
 params.outdir = "./results"
 params.awsregion = "eu-west-1"
@@ -335,6 +335,14 @@ if (!(scgs_mode in ['bulk', 'sc', 'mc'])) {
 bulk_mode = scgs_mode == 'bulk'
 sc_mode = scgs_mode == 'sc'
 mc_mode = scgs_mode == 'mc'
+import_assemblies = params.assemblies != null
+if (import_assemblies && !bulk_mode) exit 1, '--assemblies requires SCGS --mode bulk'
+if (import_assemblies && (params.reads != null || params.readPaths != null)) {
+    exit 1, '--assemblies cannot be combined with --reads or --readPaths'
+}
+run_spades = ass && !import_assemblies
+analyse_assemblies = run_spades || import_assemblies
+
 pasa_enabled = sc_mode && ass && params.refs_fna
 vg_enabled = sc_mode && params.fasta && params.vcf
 acdc_enabled = sc_mode && BooleanParams.value(params, 'acdc') && params.kraken1_db
@@ -397,7 +405,7 @@ if (vg_enabled) {
 }
 
 single_end = BooleanParams.value(params, 'single_end')
-if (ass && bulk_mode && bulk_ass_mode == 'meta' && single_end) {
+if (run_spades && bulk_mode && bulk_ass_mode == 'meta' && single_end) {
     exit 1, '--bulk_ass_mode meta requires paired-end reads'
 }
 
@@ -409,7 +417,7 @@ if (BooleanParams.value(params, 'fungus') || BooleanParams.value(params, 'euk'))
 mdmcleaner_enabled = BooleanParams.value(params, 'mdmcleaner')
 sag_auto_decontam = BooleanParams.value(params, 'sag_auto_decontam')
 fcs_gx_enabled = BooleanParams.value(params, 'fcs_gx')
-if (fcs_gx_enabled && (!ass || !(bulk_mode || sag_auto_decontam))) {
+if (fcs_gx_enabled && (!analyse_assemblies || !(bulk_mode || sag_auto_decontam))) {
     exit 1, '--fcs_gx requires assembly with --mode bulk or --sag_auto_decontam'
 }
 if (sag_auto_decontam && (!ass || euk || scgs_mode != 'sc')) {
@@ -575,8 +583,7 @@ if (mc_mode) {
 // Configure Checkm2 database
 checkm2_db = false
 if (params.checkm2_db) {
-    checkm2_db  = file(params.checkm2_db)
-    if ( !checkm2_db.exists() ) exit 1, "CheckM2 database not found: ${params.checkm2_db}"
+    checkm2_db = CheckM2Params.resolve(params.checkm2_db)
 } else {
     checkm2_db = file("/dev/null")
 }
@@ -591,7 +598,7 @@ if (params.gtdb) {
     gtdb = file("/dev/null")
 }
 gtdb_enabled = BooleanParams.value(params, 'gtdbtk') && params.gtdb
-annotation_options = !euk && ass ? ProkaryoticAnnotationParams.resolve(params, log, gtdb_enabled && gtdb.isDirectory()) : [:]
+annotation_options = !euk && analyse_assemblies ? ProkaryoticAnnotationParams.resolve(params, log, gtdb_enabled && gtdb.isDirectory()) : [:]
 
 // Configure pangenome database
 mgpg_db = false
@@ -656,14 +663,36 @@ ch_output_docs = channel.fromPath("$baseDir/docs/output.md")
 
 
 // mode
-denovo = (params.genome && params.genomes[ params.genome ].bowtie2) || params.fasta ? false : true
+denovo = import_assemblies || !((params.genome && params.genomes[ params.genome ].bowtie2) || params.fasta)
 bowtie2 = params.genome ? params.genomes[ params.genome ].bowtie2 ?: false : false
 
 
 /*
  * Create a channel for input read files
  */
-if(params.readPaths){
+read_pattern = params.reads ?: "data/*{1,2}.fastq.gz"
+if (import_assemblies) {
+    assembly_sheet = file(params.assemblies, glob: false, checkIfExists: true).toAbsolutePath()
+    if (!assembly_sheet.isFile()) error '--assemblies must be a CSV file'
+    imported_contigs = channel.value(assembly_sheet).splitCsv(strip: true, quote: '"').toList().flatMap { rows ->
+        if (!rows || rows.first() != ['sample', 'assembly'] || rows.size() < 2) {
+            error '--assemblies requires a sample,assembly header and at least one sample'
+        }
+        def samples = [] as Set
+        rows.drop(1).collect { row ->
+            if (row.size() != 2 || !(row[0] ==~ /[A-Za-z0-9][A-Za-z0-9_.-]*/) || !row[1]) {
+                error "Invalid --assemblies row: ${row}. Expected a sample ID and an assembly path."
+            }
+            def sample = row[0]
+            if (!samples.add(sample)) error "Duplicate sample in --assemblies: ${sample}"
+            def assembly = row[1].contains('://') ? file(row[1], glob: false) : assembly_sheet.parent.resolve(row[1]).normalize()
+            if (!assembly.isFile() || (assembly.toUri().scheme == 'file' && !java.nio.file.Files.isReadable(assembly))) {
+                error "Assembly for ${sample} must be a readable FASTA file: ${assembly}"
+            }
+            tuple([id: sample, assembly_source: assembly.toUri().toString()], assembly)
+        }
+    }
+} else if(params.readPaths){
     if(single_end){
         read_files_fastqc = channel.from(params.readPaths, checkIfExists: false)
             .map { row -> def meta=[:];
@@ -683,7 +712,7 @@ if(params.readPaths){
     }
 } else {
     if (single_end) {
-        read_files_fastqc = channel.fromFilePairs(params.reads, size:1, checkIfExists: false)
+        read_files_fastqc = channel.fromFilePairs(read_pattern, size:1, checkIfExists: false)
             .map { it ->
                 def meta = [:];
                 meta.id = it[0].replaceFirst(~/\.[^\.]+$/, '');
@@ -692,7 +721,7 @@ if(params.readPaths){
         read_files_trimming = read_files_fastqc
 
     } else {
-        read_files_fastqc = channel.fromFilePairs(params.reads, size:2, checkIfExists: false)
+        read_files_fastqc = channel.fromFilePairs(read_pattern, size:2, checkIfExists: false)
             .map { it ->
                 def meta = [:];
                 meta.id = it[0].replaceFirst(~/\.[^\.]+$/, '');
@@ -700,6 +729,19 @@ if(params.readPaths){
                 [meta, [file(it[1][0]), file(it[1][1])]]}
         read_files_trimming = read_files_fastqc
     }
+}
+
+if (import_assemblies) {
+    imported_contigs = imported_contigs.map { meta, assembly ->
+        Provenance.recordSample(meta.id.toString(), [assembly])
+        tuple(meta, assembly)
+    }
+} else {
+    read_files_fastqc = read_files_fastqc.map { meta, reads ->
+        Provenance.recordSample(meta.id.toString(), reads)
+        tuple(meta, reads)
+    }
+    read_files_trimming = read_files_fastqc
 }
 
 refs_fna = []
@@ -716,8 +758,9 @@ if (pasa_enabled) {
 summary = [:]
 
     if (mc_mode) summary['Binning methods'] = mc_methods.join(', ')
-    if (ass) {
-        if (bulk_mode) summary['Bulk assembly mode'] = bulk_ass_mode
+    if (import_assemblies) summary['Assemblies'] = params.assemblies
+    if (analyse_assemblies) {
+        if (bulk_mode && run_spades) summary['Bulk assembly mode'] = bulk_ass_mode
         if (!mc_mode || taxbin_enabled || euk) {
             def predictor_label = gene_predictor == 'helixer' ? 'Helixer' : (gene_predictor == 'metaeuk' ? 'MetaEuk' : 'AUGUSTUS')
             summary['Genome annotation'] = sag_auto_decontam ? "By SAG domain (${predictor_label} or ${annotation_options.summary})" :
@@ -729,7 +772,7 @@ summary = [:]
         summary['SAG domain classification'] = 'Whokaryote + Tiara'
     }
     if (fcs_gx_db) summary['FCS-GX database'] = fcs_gx_db
-    display_header(summary, custom_runName, single_end, scgs_mode)
+    display_header(summary, custom_runName, single_end, scgs_mode, read_pattern)
     ch_published = channel.empty()
     ch_multiqc_files = channel.empty()
     ch_multiqc_remap = channel.empty()
@@ -738,14 +781,21 @@ summary = [:]
 
     // FASTQC
     ch_multiqc_fastqc = channel.empty()
-    FASTQC ( read_files_fastqc )
-    ch_vendor_versions = FASTQC.out.versions
-    ch_multiqc_fastqc = FASTQC.out.zip
-    ch_published = ch_published.mix(FASTQC.out.html.map { result -> [destination: 'fastqc', files: result] })
-    ch_published = ch_published.mix(FASTQC.out.zip.map { result -> [destination: 'fastqc/zips', files: result] })
+    ch_vendor_versions = channel.empty()
+    if (!import_assemblies) {
+        FASTQC(read_files_fastqc)
+        ch_vendor_versions = FASTQC.out.versions
+        ch_multiqc_fastqc = FASTQC.out.zip
+        ch_published = ch_published.mix(FASTQC.out.html.map { meta, reports ->
+            [destination: 'fastqc', artifact_id: 'fastqc_report', sample_id: meta.id, single_end: meta.single_end, files: reports]
+        })
+        ch_published = ch_published.mix(FASTQC.out.zip.map { meta, reports ->
+            [destination: 'fastqc/zips', artifact_id: 'fastqc_archive', sample_id: meta.id, single_end: meta.single_end, files: reports]
+        })
+    }
 
     // SAVE_REFERENCE
-    if ( params.fasta ) {
+    if (!import_assemblies && params.fasta) {
         if ( params.gff ) {
             save_reference = SAVE_REFERENCE(fasta, gff)
         } else {
@@ -756,20 +806,18 @@ summary = [:]
         }
     }
 
-    if (bowtie2) {
+    if (!denovo && bowtie2) {
         bowtie2_index = [bowtie2, file(bowtie2)]
-    } else {
-        if (params.fasta) {
-            def fasta_meta = params.fasta - ~/(\.fasta)?(\.fna)?(\.fa)?$/
-            BOWTIE2_BUILD ( [fasta_meta, fasta] )
-            bowtie2_index = BOWTIE2_BUILD.out.index
-        }
+    } else if (!denovo && params.fasta) {
+        def fasta_meta = params.fasta - ~/(\.fasta)?(\.fna)?(\.fa)?$/
+        BOWTIE2_BUILD ( [fasta_meta, fasta] )
+        bowtie2_index = BOWTIE2_BUILD.out.index
     }
     // TRIM_GALORE
     trimmed_reads = channel.empty()
     ch_multiqc_trim_log = channel.empty()
     ch_multiqc_trim_zip = channel.empty()
-    if (BooleanParams.value(params, 'notrim')) {
+    if (!import_assemblies && BooleanParams.value(params, 'notrim')) {
         if (BooleanParams.value(params, 'bbmap')) {
             bbmap_align = BBMAP_ALIGN(read_files_trimming, host_ref)
             trimmed_reads = bbmap_align.map { result -> tuple(result.meta, result.clean_fastq) }
@@ -780,7 +828,7 @@ summary = [:]
         } else {
             trimmed_reads = read_files_trimming
         }
-    } else {
+    } else if (!import_assemblies) {
         trimgalore = TRIMGALORE(read_files_trimming)
         ch_multiqc_trim_log = trimgalore.map { result -> tuple(result.meta, result.logs) }
         ch_multiqc_trim_zip = trimgalore.map { result -> tuple(result.meta, result.fastqc) }
@@ -807,7 +855,7 @@ summary = [:]
 
     // KRAKEN
     ch_multiqc_kraken = channel.empty()
-    if (BooleanParams.value(params, 'kraken') && params.kraken2_db != null) {
+    if (!import_assemblies && BooleanParams.value(params, 'kraken') && params.kraken2_db != null) {
         if (!krona_db) {
             krona_download = KTUPDATETAXONOMY()
             krona_db = krona_download.map { result -> result.taxonomy }
@@ -825,7 +873,7 @@ summary = [:]
     }
 
     // SATURATION
-    if (BooleanParams.value(params, 'saturation')) {
+    if (!import_assemblies && BooleanParams.value(params, 'saturation')) {
         saturation = SATURATION(trimmed_reads)
         ch_multiqc_files = ch_multiqc_files.mix(saturation.map { result -> result.mqc })
         ch_published = ch_published.mix(saturation.map { result -> [destination: 'saturation', files: [result.pdf, result.csv]] })
@@ -863,7 +911,7 @@ summary = [:]
     ch_multiqc_qualimap = channel.empty()
     quast_bam = channel.empty()
     quast_bai = channel.empty()
-    if ( params.fasta ) {
+    if (!import_assemblies && params.fasta) {
         ch_samtools_input = bb_bam.combine(save_reference.map { result -> result.bed })
         samtools = SAMTOOLS(ch_samtools_input)
         quast_bam = samtools.map { result -> tuple(result.meta, result.bam) }
@@ -928,7 +976,8 @@ summary = [:]
     prokaryotic_ctg = channel.empty()
     eukaryotic_ctg = channel.empty()
     ch_multiqc_spades = channel.empty()
-    if ( ass ) {
+    fcs_options = analyse_assemblies ? FcsAdaptorParams.resolve(params, euk ? 'euk' : 'prok') : null
+    if (run_spades) {
         // NORMALIZE
         if ( BooleanParams.value(params, 'no_normalize') ) {
             trimmed_reads.set{ normalized_reads }
@@ -950,13 +999,29 @@ summary = [:]
         contig = spades.map { result -> tuple(result.meta, result.contig) }
         contig_path = spades.map { result -> tuple(result.meta, result.contig_path) }
         contig_graph = spades.map { result -> tuple(result.meta, result.contig_graph) }
-        def fcs_options = FcsAdaptorParams.resolve(params, euk ? 'euk' : 'prok')
-        fcs_spades = FCS_FCSADAPTOR(contig, fcs_options.mode, fcs_options.min_length, 'spades')
-        ctg1000_denovo = fcs_spades.map { result -> tuple(result.meta, result.cleaned_assembly) }
-        ctg_denovo = fcs_spades.map { result -> tuple(result.meta, result.compact_assembly) }
-        ch_multiqc_files = ch_multiqc_files.mix(fcs_spades.map { result -> result.mqc })
-        ch_published = ch_published.mix(fcs_spades.map { result ->
-            [destination: "fcs_adaptor/${result.meta.id}/spades", files: result]
+    }
+    if (analyse_assemblies) {
+        def assembly_layout = import_assemblies ? 'imported' : 'spades'
+        fcs_assembly = FCS_FCSADAPTOR(
+            import_assemblies ? imported_contigs : contig,
+            fcs_options.mode, fcs_options.min_length, assembly_layout
+        )
+        ctg1000_denovo = fcs_assembly.map { result -> tuple(result.meta, result.cleaned_assembly) }
+        ctg_denovo = import_assemblies ? ctg1000_denovo : fcs_assembly.map { result -> tuple(result.meta, result.compact_assembly) }
+        ch_multiqc_files = ch_multiqc_files.mix(fcs_assembly.map { result -> result.mqc })
+        ch_published = ch_published.mix(fcs_assembly.flatMap { result ->
+            def destination = "fcs_adaptor/${result.meta.id}/${assembly_layout}"
+            def artifact = [
+                destination: destination,
+                artifact_id: import_assemblies ? 'cleaned_imported_assembly' : 'cleaned_spades_assembly',
+                sample_id: result.meta.id,
+                files: result.cleaned_assembly
+            ]
+            if (import_assemblies) artifact.source_path = result.meta.assembly_source
+            [
+                artifact,
+                [destination: destination, files: [result.compact_assembly, result.adaptor_report, result.log, result.pipeline_args, result.skipped_trims, result.mqc]]
+            ]
         })
 
         if (pasa_enabled) {
@@ -977,8 +1042,12 @@ summary = [:]
             ctg1000 = fcs_pasa.map { result -> tuple(result.meta, result.cleaned_assembly) }
             ctg = fcs_pasa.map { result -> tuple(result.meta, result.compact_assembly) }
             ch_multiqc_files = ch_multiqc_files.mix(fcs_pasa.map { result -> result.mqc })
-            ch_published = ch_published.mix(fcs_pasa.map { result ->
-                [destination: "fcs_adaptor/${result.meta.id}/pasa", files: result]
+            ch_published = ch_published.mix(fcs_pasa.flatMap { result ->
+                def destination = "fcs_adaptor/${result.meta.id}/pasa"
+                [
+                    [destination: destination, artifact_id: 'cleaned_pasa_assembly', sample_id: result.meta.id, files: result.cleaned_assembly],
+                    [destination: destination, files: [result.compact_assembly, result.adaptor_report, result.log, result.pipeline_args, result.skipped_trims, result.mqc]]
+                ]
             })
         } else {
             ctg1000 = ctg1000_denovo
@@ -1087,6 +1156,7 @@ summary = [:]
                 ctg_denovo.collect { entry -> entry[1] },
                 euk,
                 BooleanParams.value(params, 'fungus'),
+                1000,
                 "quast_spades"
             )
             ch_multiqc_quast_spades = quast_denovo0.map { result -> result.tsv }
@@ -1096,6 +1166,7 @@ summary = [:]
             ctg.collect { entry -> entry[1] },
             euk,
             BooleanParams.value(params, 'fungus'),
+            import_assemblies ? fcs_options.min_length : 1000,
             "quast_denovo"
         )
         ch_multiqc_quast = quast_denovo.map { result -> result.tsv }
@@ -1122,7 +1193,10 @@ summary = [:]
             checkm2_db
         )
         ch_multiqc_checkm2 = checkm2.map { result -> result.mqc_tsv }
-        ch_published = ch_published.mix(checkm2.map { result -> [destination: 'CheckM2', files: result] })
+        ch_published = ch_published.mix(checkm2.flatMap { result -> [
+            [destination: 'CheckM2', artifact_id: 'checkm2_report', files: result.txt],
+            [destination: 'CheckM2', files: result.mqc_tsv]
+        ] })
     }
 
     contig_taxonomy = channel.empty()
@@ -1147,7 +1221,9 @@ summary = [:]
         acdc_contigs = channel.empty()
 
         // BLOBTOOLS
-        if (BooleanParams.value(params, 'blob') && params.blob_db) {
+        if (import_assemblies && BooleanParams.value(params, 'blob') && params.blob_db) {
+            log.warn 'BlobTools coverage analysis requires reads or SPAdes coverage metadata. Skipping it for imported assemblies.'
+        } else if (BooleanParams.value(params, 'blob') && params.blob_db) {
             if (BooleanParams.value(params, 'no_normalize') && !pasa_enabled) {
                 ch_blob_input = diamond_blastx.map { result ->
                     tuple(result.meta, result.contigs, result.nt, result.uniprot, result.has_uniprot)
@@ -1361,7 +1437,7 @@ summary = [:]
                 [destination: "binning/mc_eukaryotic/${result.meta.id}", files: [result.representatives, result.clusters, result.skani]]
             },
             mc_das.map { result ->
-                [destination: "binning/mc_das_tool/${result.meta.id}", files: result.bins]
+                [destination: "binning/mc_das_tool/${result.meta.id}", artifact_id: 'consensus_bins', sample_id: result.meta.id, files: result.bins]
             }
         )
         final_genomes = mc_das
@@ -1379,7 +1455,10 @@ summary = [:]
         gtdbtk = GTDBTK(ch_final_fastas, gtdb)
         if (gtdb.isDirectory()) ch_annotation_taxa = gtdbtk.map { result -> result.taxa }
         ch_multiqc_gtdb = gtdbtk.map { result -> result.mqc_tsv }
-        ch_published = ch_published.mix(gtdbtk.map { result -> [destination: 'gtdb', files: result] })
+        ch_published = ch_published.mix(gtdbtk.flatMap { result -> [
+            [destination: 'gtdb', artifact_id: 'gtdbtk_results', files: result.out],
+            [destination: 'gtdb', files: [result.taxa, result.mqc_tsv]]
+        ] })
         if (bulk_abundance) {
             bulk_dominance = BULK_SPECIES_DOMINANCE(
                 bulk_abundance,
@@ -1421,7 +1500,7 @@ summary = [:]
             ch_published = ch_published.mix(eukcc.map { result -> [destination: 'eukcc', files: [result.out_put]] })
         }
     }
-    if (ass && !euk && (!mc_mode || mc_das_enabled)) {
+    if (analyse_assemblies && !euk && (!mc_mode || mc_das_enabled)) {
         ANNOTATE_PROKARYOTIC_GENOMES(final_genomes, ch_annotation_taxa.toList(), annotation_options)
         ch_published = ch_published.mix(ANNOTATE_PROKARYOTIC_GENOMES.out.published)
         faa = faa.mix(ANNOTATE_PROKARYOTIC_GENOMES.out.proteins)
@@ -1462,7 +1541,10 @@ summary = [:]
             .collectFile(name: 'collated_versions.yml', newLine: true)
     )
     ch_multiqc_versions = software_versions.map { result -> result.mqc_yml }
-    ch_published = ch_published.mix(software_versions.map { result -> [destination: 'pipeline_info', files: [result.yml, result.mqc_yml]] })
+    ch_published = ch_published.mix(software_versions.flatMap { result -> [
+        [destination: 'pipeline_info', artifact_id: 'software_versions', files: result.yml],
+        [destination: 'pipeline_info', files: result.mqc_yml]
+    ] })
 
     // MODULE: MULTIQC
     workflow_summary = create_workflow_summary(summary)
@@ -1495,7 +1577,9 @@ summary = [:]
         ch_multiqc_custom_config.toList(),
         ch_multiqc_logo.toList()
     )
-    ch_published = ch_published.mix(MULTIQC.out.report.map { result -> [destination: 'MultiQC', files: result] })
+    ch_published = ch_published.mix(MULTIQC.out.report.map { result ->
+        [destination: 'MultiQC', artifact_id: 'multiqc_report', files: result]
+    })
     ch_published = ch_published.mix(MULTIQC.out.data.map { result -> [destination: 'MultiQC', files: result] })
     ch_published = ch_published.mix(MULTIQC.out.plots.map { result -> [destination: 'MultiQC', files: result] })
     ch_published = ch_published.mix(MULTIQC.out.versions.map { result -> [destination: 'MultiQC', files: result] })

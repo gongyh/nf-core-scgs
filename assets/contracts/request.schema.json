@@ -1,0 +1,338 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/gongyh/nf-core-scgs/schema/request.schema.json",
+    "title": "SCGS pipeline run request",
+    "type": "object",
+    "required": ["contract_version", "entrypoint", "params"],
+    "additionalProperties": false,
+    "properties": {
+        "contract_version": {
+            "const": "1.0.0"
+        },
+        "entrypoint": {
+            "enum": ["scgs.sc", "scgs.bulk", "scgs.mc", "minimeta", "prepare_databases"]
+        },
+        "params": {
+            "type": "object"
+        },
+        "structured_output": {
+            "type": "boolean",
+            "default": false,
+            "description": "Export a validated manifest and typed Parquet tables after a successful Nextflow run."
+        },
+        "profile": {
+            "enum": ["base", "base,docker", "base,podman", "base,apptainer", "base,singularity", "base,conda"],
+            "default": "base"
+        },
+        "pipeline_revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$",
+            "description": "If supplied, require a clean checkout at this commit."
+        }
+    },
+    "allOf": [
+        {
+            "if": {
+                "properties": {
+                    "entrypoint": {
+                        "const": "scgs.sc"
+                    }
+                }
+            },
+            "then": {
+                "properties": {
+                    "params": {
+                        "properties": {
+                            "reads": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/reads"
+                            },
+                            "single_end": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/single_end"
+                            },
+                            "notrim": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/notrim"
+                            },
+                            "ass": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/ass"
+                            },
+                            "fasta": {
+                                "$ref": "nextflow_schema.json#/$defs/reference_genome_options/properties/fasta"
+                            },
+                            "checkm2_db": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/checkm2_db"
+                            },
+                            "checkm2": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/checkm2"
+                            },
+                            "gtdb": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/gtdb"
+                            },
+                            "gtdbtk": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/gtdbtk"
+                            },
+                            "euk": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/euk"
+                            },
+                            "eukcc_db": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/eukcc_db"
+                            }
+                        },
+                        "required": ["reads"],
+                        "additionalProperties": false
+                    }
+                }
+            }
+        },
+        {
+            "if": {
+                "properties": {
+                    "entrypoint": {
+                        "const": "scgs.bulk"
+                    }
+                }
+            },
+            "then": {
+                "properties": {
+                    "params": {
+                        "properties": {
+                            "assemblies": {
+                                "$ref": "nextflow_schema.json#/$defs/input_output_options/properties/assemblies"
+                            },
+                            "reads": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/reads"
+                            },
+                            "single_end": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/single_end"
+                            },
+                            "notrim": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/notrim"
+                            },
+                            "ass": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/ass"
+                            },
+                            "fasta": {
+                                "$ref": "nextflow_schema.json#/$defs/reference_genome_options/properties/fasta"
+                            },
+                            "checkm2_db": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/checkm2_db"
+                            },
+                            "checkm2": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/checkm2"
+                            },
+                            "gtdb": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/gtdb"
+                            },
+                            "gtdbtk": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/gtdbtk"
+                            },
+                            "euk": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/euk"
+                            },
+                            "eukcc_db": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/eukcc_db"
+                            },
+                            "bulk_ass_mode": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/bulk_ass_mode"
+                            }
+                        },
+                        "oneOf": [{ "required": ["reads"] }, { "required": ["assemblies"] }],
+                        "additionalProperties": false
+                    }
+                }
+            }
+        },
+        {
+            "if": {
+                "properties": {
+                    "entrypoint": {
+                        "const": "scgs.mc"
+                    }
+                }
+            },
+            "then": {
+                "properties": {
+                    "params": {
+                        "properties": {
+                            "reads": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/reads"
+                            },
+                            "single_end": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/single_end"
+                            },
+                            "notrim": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/notrim"
+                            },
+                            "ass": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/ass"
+                            },
+                            "fasta": {
+                                "$ref": "nextflow_schema.json#/$defs/reference_genome_options/properties/fasta"
+                            },
+                            "checkm2_db": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/checkm2_db"
+                            },
+                            "checkm2": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/checkm2"
+                            },
+                            "gtdb": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/gtdb"
+                            },
+                            "gtdbtk": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/gtdbtk"
+                            },
+                            "euk": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/euk"
+                            },
+                            "eukcc_db": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/eukcc_db"
+                            },
+                            "quickbin": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/quickbin"
+                            },
+                            "metabuli_db": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/metabuli_db"
+                            }
+                        },
+                        "required": ["reads"],
+                        "additionalProperties": false
+                    }
+                }
+            }
+        },
+        {
+            "if": {
+                "properties": {
+                    "entrypoint": {
+                        "const": "minimeta"
+                    }
+                }
+            },
+            "then": {
+                "properties": {
+                    "params": {
+                        "properties": {
+                            "reads": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/reads"
+                            },
+                            "single_end": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/single_end"
+                            },
+                            "notrim": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/notrim"
+                            },
+                            "ass": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/ass"
+                            },
+                            "fasta": {
+                                "$ref": "nextflow_schema.json#/$defs/reference_genome_options/properties/fasta"
+                            },
+                            "checkm2_db": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/checkm2_db"
+                            },
+                            "gtdb": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/gtdb"
+                            },
+                            "gtdbtk": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/gtdbtk"
+                            },
+                            "metabuli_db": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/metabuli_db"
+                            },
+                            "min_length": {
+                                "$ref": "nextflow_schema.json#/$defs/other_options/properties/min_length"
+                            }
+                        },
+                        "required": ["reads"],
+                        "additionalProperties": false
+                    }
+                }
+            }
+        },
+        {
+            "if": {
+                "properties": {
+                    "entrypoint": {
+                        "const": "prepare_databases"
+                    }
+                }
+            },
+            "then": {
+                "properties": {
+                    "params": {
+                        "properties": {
+                            "databases": {
+                                "type": "array",
+                                "minItems": 1,
+                                "uniqueItems": true,
+                                "items": {
+                                    "enum": ["bakta", "checkm2", "eggnog", "eukcc", "gtdb", "kofam"]
+                                }
+                            }
+                        },
+                        "required": ["databases"],
+                        "additionalProperties": false
+                    }
+                }
+            }
+        },
+        {
+            "if": {
+                "properties": {
+                    "entrypoint": {
+                        "const": "minimeta"
+                    },
+                    "params": {
+                        "properties": {
+                            "ass": {
+                                "const": false
+                            }
+                        },
+                        "required": ["ass"]
+                    }
+                }
+            },
+            "then": {
+                "properties": {
+                    "params": {
+                        "required": ["fasta"],
+                        "x-error-code": "FASTA_REQUIRED"
+                    }
+                }
+            }
+        },
+        {
+            "if": {
+                "properties": {
+                    "entrypoint": {
+                        "const": "scgs.mc"
+                    }
+                }
+            },
+            "then": {
+                "properties": {
+                    "params": {
+                        "properties": {
+                            "ass": {
+                                "const": true
+                            }
+                        },
+                        "anyOf": [
+                            {
+                                "properties": {
+                                    "quickbin": {
+                                        "const": true
+                                    }
+                                },
+                                "required": ["quickbin"]
+                            },
+                            {
+                                "required": ["metabuli_db"]
+                            }
+                        ],
+                        "x-error-code": "BINNER_REQUIRED"
+                    }
+                }
+            }
+        }
+    ]
+}

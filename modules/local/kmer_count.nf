@@ -24,8 +24,6 @@ process KMER_COUNT {
     from Bio import SeqIO
     import kpal.klib as klib
     from itertools import product
-    import numpy as np
-    import sys
 
     def run_kpal_matrix(infile, k, outfile):
         kmers = [''.join(p) for p in product('ACGT', repeat=k)]
@@ -35,14 +33,11 @@ process KMER_COUNT {
             seq = str(record.seq).upper()
             if len(seq) < k:
                 continue
-            try:
-                counts = klib.count(seq, k)
-                total = counts.sum()
-                freqs = counts / total if total > 0 else counts
-                results.append(freqs)
-                contig_ids.append(record.id)
-            except Exception as e:
-                print(f"Warning: Could not process {record.id}: {e}", file=sys.stderr)
+            counts = klib.Profile.from_sequences([seq], k).counts
+            total = counts.sum()
+            freqs = counts / total if total > 0 else counts
+            results.append(freqs)
+            contig_ids.append(record.id)
         if results:
             df = pd.DataFrame(results, columns=kmers)
             df.insert(0, 'contig_id', contig_ids)

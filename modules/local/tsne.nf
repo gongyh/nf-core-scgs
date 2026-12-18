@@ -17,10 +17,12 @@ process TSNE {
 
     script:
     prefix = task.ext.prefix ?: "${meta.id}"
+    def min_contigs = meta.assembly_source ? 4 : 1
     """
-    faFilterByLen.pl ${contigs} 1000 > ${prefix}.ctg1k.fasta
-    if [ -s ${prefix}.ctg1k.fasta ]; then
-        kpal count -k 4 -r ${prefix}.ctg1k.fasta ${prefix}.4mer
+    filtered=${prefix}.ctg1k.fasta
+    faFilterByLen.pl ${contigs} 1000 > "\$filtered"
+    if [ "\$(grep -c '^>' "\$filtered")" -ge ${min_contigs} ]; then
+        kpal count -k 4 -r "\$filtered" ${prefix}.4mer
         kmer_tsne.py ${prefix}.4mer ${prefix}_tsne.tsv ${task.cpus}
         cat > scgs_tsne_mqc.tsv <<'EOF'
     # id: scgs_tsne

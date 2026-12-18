@@ -233,6 +233,12 @@ Optional TaxVAMB and DCVBIN outputs are also published when those branches are
 enabled. See the shared [output documentation](docs/output.md) for details on
 FastQC and MultiQC files.
 
+For automated analysis, enable the structured export in a contract request or
+export an existing MINIMETA output directory. The JSON manifest links to
+Parquet tables for the joint assembly contigs, per-sample coverage, 4-mer
+frequencies, and DAS Tool bin membership when their sources are available.
+See the [AI-ready pipeline contract](docs/pipeline_contract.md).
+
 The `cooccurrence_bins/` directory includes `coverage_heatmap.png` (samples as
 rows, filtered contigs as columns, `log2(coverage + 1)`, both axes clustered
 using average linkage and Euclidean distance with dendrograms), `pvalue_heatmap.png`

@@ -1,5 +1,20 @@
 # gongyh/nf-core-scgs: Changelog
 
+## v2.3.0
+
+### Highlights
+
+- Add a versioned pipeline contract and CLI for discovering capabilities, validating requests, executing runs, and locating artifacts. An MCP server also supports asynchronous runs, status polling, and result queries. [Pipeline contract](docs/pipeline_contract.md)
+- Export structured JSON and typed Parquet results for programmatic analysis. [Structured outputs](docs/pipeline_contract.md#read-the-structured-manifest-and-parquet)
+- Record run provenance, including pipeline revisions, input and database checksums, software environments, and published outputs. Enable Nextflow data lineage and Workflow Run RO-Crate generation. [Run provenance](docs/pipeline_contract.md#run-provenance)
+- Support existing genome assemblies in SCGS bulk mode through `--assemblies`, including adapter screening, assembly quality assessment, and optional contamination screening and annotation. [Existing bulk assemblies](docs/usage.md#existing-bulk-assemblies)
+
+### Fixes
+
+- Accept CheckM2 database directories and individual database files.
+- Handle empty bins and fix k-mer counting in MINIMETA.
+- Use Quay container images for Python-based modules, FCS-adaptor, and PGAP.
+
 ## v2.2.2
 
 ### Upgrade from v2.2.1

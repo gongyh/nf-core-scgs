@@ -31,6 +31,8 @@ process FCSGX {
     script:
     def cleaned_name = MultiqcTable.quote("${meta.id}.${is_pasa ? 'pasa1000' : 'ctg1000'}.fasta")
     def compact_name = MultiqcTable.quote("${meta.id}.${is_pasa ? 'pasa' : 'ctgs'}.fasta")
+    def compact_command = meta.assembly_source ? "cp ${cleaned_name} ${compact_name}" :
+        "sed -E 's/^(>[^[:space:]]+)_length_.*/\\1/' ${cleaned_name} > ${compact_name}"
     """
     mkdir reports
     export GX_NUM_CORES=${task.cpus}
@@ -42,7 +44,7 @@ process FCSGX {
         echo 'FCS-GX returned an empty assembly' >&2
         exit 1
     fi
-    sed -E 's/^(>[^[:space:]]+)_length_.*/\\1/' ${cleaned_name} > ${compact_name}
+    ${compact_command}
 
     ${MultiqcTable.header('scgs_fcsgx', 'FCS-GX Decontamination', 'Sample\tTarget TaxID\tExclude actions\tTrim actions\tMask actions\tReview actions\tInput bases (bp)\tRetained bases (bp)')}
     awk -F '\\t' -v sample=${MultiqcTable.rowLabel(meta.id.toString())} -v taxid=${taxid} '

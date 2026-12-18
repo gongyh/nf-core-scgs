@@ -46,14 +46,19 @@ workflow PREPARE_FEATURES_MULTI {
 
     merge_coverage = MERGE_COVERAGE(ch_all_depth)
     ch_coverage_mqc = contig_coverage.map { result -> result.mqc_tsv }
-    ch_published = ch_published.mix(contig_coverage.map { result -> [destination: 'coverage_depth', files: result.depth] })
+    ch_published = ch_published.mix(contig_coverage.map { result ->
+        def destination = result.meta.id == 'merged' ? 'coverage_depth/samples' : 'coverage_depth'
+        [destination: destination, artifact_id: 'contig_depth', sample_id: result.meta.id, files: result.depth]
+    })
     // PRODIGAL
     prodigal = PRODIGAL(ch_fasta)
     ch_published = ch_published.mix(prodigal.map { result -> [destination: 'prodigal', files: result] })
 
     // K-mer
     kmer_count = KMER_COUNT(ch_fasta, 4)
-    ch_published = ch_published.mix(kmer_count.map { result -> [destination: 'kmer', files: result.csv] })
+    ch_published = ch_published.mix(kmer_count.map { result ->
+        [destination: 'kmer', artifact_id: 'contig_4mer', files: result.csv]
+    })
 
     // Coverage + Kmer + Genes
     ch_feature_input = ch_fasta
@@ -61,7 +66,10 @@ workflow PREPARE_FEATURES_MULTI {
         .combine(kmer_count.map { result -> tuple(result.kmer, result.csv) })
         .combine(prodigal.map { result -> result.gff })
     summarize_feature_matrix = SUMMARIZE_FEATURE_MATRIX(ch_feature_input)
-    ch_published = ch_published.mix(summarize_feature_matrix.map { result -> [destination: 'feature_matrix', files: result] })
+    ch_published = ch_published.mix(summarize_feature_matrix.flatMap { result -> [
+        [destination: 'feature_matrix', artifact_id: 'contig_feature_matrix', files: result.matrix],
+        [destination: 'feature_matrix', files: result.mqc]
+    ] })
 
     emit:
     feature_matrix: Channel<Path> = summarize_feature_matrix.map { result -> result.matrix }

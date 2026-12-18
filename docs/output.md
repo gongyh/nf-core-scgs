@@ -17,6 +17,11 @@ and processes data using the following steps:
 - [QuickBin](#quickbin) - optional flat-mode binning in SCGS `mc` mode
 - [SCGS mc domain split and integration](#scgs-mc-domain-split-and-integration) - domain-aware eukaryotic dereplication and prokaryotic consensus bins
 - [MultiQC](#multiqc) - aggregate report, describing results of the whole pipeline
+- [AI-ready structured output](#ai-ready-structured-output) - JSON manifest and typed Parquet tables
+
+## AI-ready structured output
+
+The optional `structured/` export sits under the Nextflow output directory. Start with `structured/manifest.json` to locate published artifacts and available Parquet tables. The export includes the manifest schema and the Parquet column definitions. For setup, table availability, and a Python reader example, see the [AI-ready pipeline contract](pipeline_contract.md).
 
 ## TaxBin
 
@@ -103,8 +108,9 @@ For further reading and documentation see the [FastQC help](http://www.bioinform
 
 `results/fcs_adaptor/` contains the cleaned FASTA, the original adaptor
 report and the screening logs. SCGS groups results by sample and by assembly
-stage (`spades` or `pasa`). MINIMETA writes the joint or imported assembly
-results directly to `fcs_adaptor/`.
+stage (`spades`, `pasa`, or `imported`). The publication index records the
+sample ID and original FASTA URI for each imported assembly. MINIMETA writes
+its joint or imported assembly results directly to `fcs_adaptor/`.
 
 ## MultiQC
 

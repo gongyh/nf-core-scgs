@@ -1,0 +1,489 @@
+{
+    "schema_version": "1.0.0",
+    "tables": {
+        "samples": {
+            "description": "Input samples observed by FastQC or imported as bulk assemblies",
+            "primary_key": ["sample_id"],
+            "columns": [
+                {
+                    "name": "sample_id",
+                    "type": "string",
+                    "nullable": false
+                },
+                {
+                    "name": "single_end",
+                    "type": "bool",
+                    "nullable": true
+                }
+            ]
+        },
+        "assembly_contigs": {
+            "description": "Contig lengths in published adapter-screened assemblies",
+            "primary_key": ["source_path", "contig_id"],
+            "columns": [
+                {
+                    "name": "source_path",
+                    "type": "string",
+                    "nullable": false
+                },
+                {
+                    "name": "sample_id",
+                    "type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "contig_id",
+                    "type": "string",
+                    "nullable": false
+                },
+                {
+                    "name": "length_bp",
+                    "type": "int64",
+                    "nullable": false,
+                    "unit": "bp"
+                }
+            ]
+        },
+        "bin_membership": {
+            "description": "Contig membership within each published DAS Tool bin FASTA",
+            "primary_key": ["source_path", "contig_id"],
+            "columns": [
+                {
+                    "name": "source_path",
+                    "type": "string",
+                    "nullable": false
+                },
+                {
+                    "name": "sample_id",
+                    "type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "bin_id",
+                    "type": "string",
+                    "nullable": false
+                },
+                {
+                    "name": "contig_id",
+                    "type": "string",
+                    "nullable": false
+                }
+            ]
+        },
+        "contig_coverage": {
+            "description": "Per-sample summed depth derived from the published non-imputed sample depth rows",
+            "primary_key": ["sample_id", "contig_id"],
+            "columns": [
+                {
+                    "name": "source_path",
+                    "type": "string",
+                    "nullable": false
+                },
+                {
+                    "name": "sample_id",
+                    "type": "string",
+                    "nullable": false
+                },
+                {
+                    "name": "contig_id",
+                    "type": "string",
+                    "nullable": false
+                },
+                {
+                    "name": "depth_sum",
+                    "type": "float64",
+                    "nullable": false,
+                    "unit": "base-depth"
+                }
+            ]
+        },
+        "contig_4mer_frequencies": {
+            "description": "Published ACGT 4-mer frequencies in lexicographic order",
+            "primary_key": ["source_path", "contig_id"],
+            "columns": [
+                {
+                    "name": "source_path",
+                    "type": "string",
+                    "nullable": false
+                },
+                {
+                    "name": "contig_id",
+                    "type": "string",
+                    "nullable": false
+                },
+                {
+                    "name": "frequencies",
+                    "type": "float64[256]",
+                    "nullable": false,
+                    "unit": "fraction",
+                    "labels": [
+                        "AAAA",
+                        "AAAC",
+                        "AAAG",
+                        "AAAT",
+                        "AACA",
+                        "AACC",
+                        "AACG",
+                        "AACT",
+                        "AAGA",
+                        "AAGC",
+                        "AAGG",
+                        "AAGT",
+                        "AATA",
+                        "AATC",
+                        "AATG",
+                        "AATT",
+                        "ACAA",
+                        "ACAC",
+                        "ACAG",
+                        "ACAT",
+                        "ACCA",
+                        "ACCC",
+                        "ACCG",
+                        "ACCT",
+                        "ACGA",
+                        "ACGC",
+                        "ACGG",
+                        "ACGT",
+                        "ACTA",
+                        "ACTC",
+                        "ACTG",
+                        "ACTT",
+                        "AGAA",
+                        "AGAC",
+                        "AGAG",
+                        "AGAT",
+                        "AGCA",
+                        "AGCC",
+                        "AGCG",
+                        "AGCT",
+                        "AGGA",
+                        "AGGC",
+                        "AGGG",
+                        "AGGT",
+                        "AGTA",
+                        "AGTC",
+                        "AGTG",
+                        "AGTT",
+                        "ATAA",
+                        "ATAC",
+                        "ATAG",
+                        "ATAT",
+                        "ATCA",
+                        "ATCC",
+                        "ATCG",
+                        "ATCT",
+                        "ATGA",
+                        "ATGC",
+                        "ATGG",
+                        "ATGT",
+                        "ATTA",
+                        "ATTC",
+                        "ATTG",
+                        "ATTT",
+                        "CAAA",
+                        "CAAC",
+                        "CAAG",
+                        "CAAT",
+                        "CACA",
+                        "CACC",
+                        "CACG",
+                        "CACT",
+                        "CAGA",
+                        "CAGC",
+                        "CAGG",
+                        "CAGT",
+                        "CATA",
+                        "CATC",
+                        "CATG",
+                        "CATT",
+                        "CCAA",
+                        "CCAC",
+                        "CCAG",
+                        "CCAT",
+                        "CCCA",
+                        "CCCC",
+                        "CCCG",
+                        "CCCT",
+                        "CCGA",
+                        "CCGC",
+                        "CCGG",
+                        "CCGT",
+                        "CCTA",
+                        "CCTC",
+                        "CCTG",
+                        "CCTT",
+                        "CGAA",
+                        "CGAC",
+                        "CGAG",
+                        "CGAT",
+                        "CGCA",
+                        "CGCC",
+                        "CGCG",
+                        "CGCT",
+                        "CGGA",
+                        "CGGC",
+                        "CGGG",
+                        "CGGT",
+                        "CGTA",
+                        "CGTC",
+                        "CGTG",
+                        "CGTT",
+                        "CTAA",
+                        "CTAC",
+                        "CTAG",
+                        "CTAT",
+                        "CTCA",
+                        "CTCC",
+                        "CTCG",
+                        "CTCT",
+                        "CTGA",
+                        "CTGC",
+                        "CTGG",
+                        "CTGT",
+                        "CTTA",
+                        "CTTC",
+                        "CTTG",
+                        "CTTT",
+                        "GAAA",
+                        "GAAC",
+                        "GAAG",
+                        "GAAT",
+                        "GACA",
+                        "GACC",
+                        "GACG",
+                        "GACT",
+                        "GAGA",
+                        "GAGC",
+                        "GAGG",
+                        "GAGT",
+                        "GATA",
+                        "GATC",
+                        "GATG",
+                        "GATT",
+                        "GCAA",
+                        "GCAC",
+                        "GCAG",
+                        "GCAT",
+                        "GCCA",
+                        "GCCC",
+                        "GCCG",
+                        "GCCT",
+                        "GCGA",
+                        "GCGC",
+                        "GCGG",
+                        "GCGT",
+                        "GCTA",
+                        "GCTC",
+                        "GCTG",
+                        "GCTT",
+                        "GGAA",
+                        "GGAC",
+                        "GGAG",
+                        "GGAT",
+                        "GGCA",
+                        "GGCC",
+                        "GGCG",
+                        "GGCT",
+                        "GGGA",
+                        "GGGC",
+                        "GGGG",
+                        "GGGT",
+                        "GGTA",
+                        "GGTC",
+                        "GGTG",
+                        "GGTT",
+                        "GTAA",
+                        "GTAC",
+                        "GTAG",
+                        "GTAT",
+                        "GTCA",
+                        "GTCC",
+                        "GTCG",
+                        "GTCT",
+                        "GTGA",
+                        "GTGC",
+                        "GTGG",
+                        "GTGT",
+                        "GTTA",
+                        "GTTC",
+                        "GTTG",
+                        "GTTT",
+                        "TAAA",
+                        "TAAC",
+                        "TAAG",
+                        "TAAT",
+                        "TACA",
+                        "TACC",
+                        "TACG",
+                        "TACT",
+                        "TAGA",
+                        "TAGC",
+                        "TAGG",
+                        "TAGT",
+                        "TATA",
+                        "TATC",
+                        "TATG",
+                        "TATT",
+                        "TCAA",
+                        "TCAC",
+                        "TCAG",
+                        "TCAT",
+                        "TCCA",
+                        "TCCC",
+                        "TCCG",
+                        "TCCT",
+                        "TCGA",
+                        "TCGC",
+                        "TCGG",
+                        "TCGT",
+                        "TCTA",
+                        "TCTC",
+                        "TCTG",
+                        "TCTT",
+                        "TGAA",
+                        "TGAC",
+                        "TGAG",
+                        "TGAT",
+                        "TGCA",
+                        "TGCC",
+                        "TGCG",
+                        "TGCT",
+                        "TGGA",
+                        "TGGC",
+                        "TGGG",
+                        "TGGT",
+                        "TGTA",
+                        "TGTC",
+                        "TGTG",
+                        "TGTT",
+                        "TTAA",
+                        "TTAC",
+                        "TTAG",
+                        "TTAT",
+                        "TTCA",
+                        "TTCC",
+                        "TTCG",
+                        "TTCT",
+                        "TTGA",
+                        "TTGC",
+                        "TTGG",
+                        "TTGT",
+                        "TTTA",
+                        "TTTC",
+                        "TTTG",
+                        "TTTT"
+                    ]
+                }
+            ]
+        },
+        "checkm2_quality": {
+            "description": "Genome completeness and contamination from CheckM2",
+            "primary_key": ["source_path", "genome_id"],
+            "columns": [
+                {
+                    "name": "source_path",
+                    "type": "string",
+                    "nullable": false
+                },
+                {
+                    "name": "genome_id",
+                    "type": "string",
+                    "nullable": false
+                },
+                {
+                    "name": "completeness_pct",
+                    "type": "float64",
+                    "nullable": true,
+                    "unit": "percent"
+                },
+                {
+                    "name": "contamination_pct",
+                    "type": "float64",
+                    "nullable": true,
+                    "unit": "percent"
+                }
+            ]
+        },
+        "taxbin_quality": {
+            "description": "Bin-level assembly and quality statistics from TaxBin",
+            "primary_key": ["sample_id", "bin_id"],
+            "columns": [
+                {
+                    "name": "source_path",
+                    "type": "string",
+                    "nullable": false
+                },
+                {
+                    "name": "sample_id",
+                    "type": "string",
+                    "nullable": false
+                },
+                {
+                    "name": "bin_id",
+                    "type": "string",
+                    "nullable": false
+                },
+                {
+                    "name": "estimator",
+                    "type": "string",
+                    "nullable": false
+                },
+                {
+                    "name": "status",
+                    "type": "string",
+                    "nullable": false
+                },
+                {
+                    "name": "contigs",
+                    "type": "int64",
+                    "nullable": false
+                },
+                {
+                    "name": "bases",
+                    "type": "int64",
+                    "nullable": false,
+                    "unit": "bp"
+                },
+                {
+                    "name": "completeness_pct",
+                    "type": "float64",
+                    "nullable": true,
+                    "unit": "percent"
+                },
+                {
+                    "name": "contamination_pct",
+                    "type": "float64",
+                    "nullable": true,
+                    "unit": "percent"
+                }
+            ]
+        },
+        "software_versions": {
+            "description": "Versions recorded by Nextflow and its processes",
+            "primary_key": ["source_path", "process", "tool"],
+            "columns": [
+                {
+                    "name": "source_path",
+                    "type": "string",
+                    "nullable": false
+                },
+                {
+                    "name": "process",
+                    "type": "string",
+                    "nullable": false
+                },
+                {
+                    "name": "tool",
+                    "type": "string",
+                    "nullable": false
+                },
+                {
+                    "name": "version",
+                    "type": "string",
+                    "nullable": true
+                }
+            ]
+        }
+    }
+}

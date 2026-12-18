@@ -1,0 +1,3 @@
+-r requirements.txt
+pyarrow>=19,<25
+PyYAML>=6,<7

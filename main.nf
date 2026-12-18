@@ -84,6 +84,10 @@ workflow {
     if (params.containsKey('mc')) exit 1, 'Use --mode mc to select multi-cell mode.'
     if (params.containsKey('mg')) exit 1, '--mg was removed. Use --mode bulk --bulk_ass_mode meta for bulk metaSPAdes assembly.'
     BooleanParams.validate(params)
+    if (params.assemblies &&
+        (params.mode != 'bulk' || BooleanParams.value(params, 'minimeta') || BooleanParams.value(params, 'prepare_databases'))) {
+        exit 1, '--assemblies requires SCGS --mode bulk'
+    }
     if (params.mode != null &&
         (BooleanParams.value(params, 'minimeta') || BooleanParams.value(params, 'prepare_databases'))) {
         exit 1, '--mode is available in the SCGS workflow'
@@ -97,6 +101,12 @@ workflow {
         exit 1, '--mdmcleaner is available in SCGS prokaryotic SAG assembly mode'
     }
     ch_published = channel.empty()
+    if (!BooleanParams.value(params, 'help')) {
+        Provenance.start(workflow, params, log)
+        workflow.onComplete = {
+            Provenance.finish(workflow, params, log)
+        }
+    }
 
     if (BooleanParams.value(params, 'prepare_databases')) {
         // Show help message
@@ -162,6 +172,9 @@ workflow {
 output {
     pipeline_results {
         path { result -> "${result.destination}/" }
+        index {
+            path 'pipeline_info/published.json'
+        }
     }
 }
 

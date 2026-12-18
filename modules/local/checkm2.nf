@@ -24,7 +24,7 @@ process CHECKM2 {
     for contig in *.${ext}; do
         ln -s "\$(readlink -f "\$contig")" "checkm2_input/\$contig"
     done
-    checkm2 predict --threads ${task.cpus} -x ${ext} --input checkm2_input --output-directory checkm2 --database_path ${db}
+    checkm2 predict --threads ${task.cpus} -x ${ext} --input checkm2_input --output-directory checkm2 --database_path "${db}"
     cp checkm2/quality_report.tsv Checkm2_results.txt
     echo "# plot_type: 'table'" > CheckM2_mqc.tsv
     echo "# section_name: 'CheckM2'" >> CheckM2_mqc.tsv

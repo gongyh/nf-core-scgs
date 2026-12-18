@@ -12,7 +12,7 @@ process DAS_TOOL {
 
 
     output:
-    record(bins: file('das_tool_bins'), mqc: file('scgs_das_tool_mqc.tsv'))
+    record(bins: file('das_tool_bins', type: 'dir'), mqc: file('scgs_das_tool_mqc.tsv'))
     topic:
     file('versions.yml') >> 'versions'
 
@@ -21,19 +21,21 @@ process DAS_TOOL {
     def my_files  = raw_info.findAll { entry -> entry instanceof java.nio.file.Path }.join(',')
     def args = task.ext.args ?: ''
     """
-    DAS_Tool -i ${my_files} \\
-        -c ${assembly} \\
-        -l ${my_labels} \\
-        -o das_tool_result \\
-        -t ${task.cpus} \\
-        ${args} \\
-        --write_bins
-
     mkdir -p das_tool_bins
-    if [ -d das_tool_result_DASTool_bins ]; then
-        cp das_tool_result_DASTool_bins/*.fa das_tool_bins/ 2>/dev/null || true
-    elif [ -d das_tool_result_bins ]; then
-        cp das_tool_result_bins/*.fa das_tool_bins/ 2>/dev/null || true
+    if [ -n "${my_files}" ]; then
+        DAS_Tool -i ${my_files} \\
+            -c ${assembly} \\
+            -l ${my_labels} \\
+            -o das_tool_result \\
+            -t ${task.cpus} \\
+            ${args} \\
+            --write_bins
+
+        if [ -d das_tool_result_DASTool_bins ]; then
+            cp das_tool_result_DASTool_bins/*.fa das_tool_bins/ 2>/dev/null || true
+        elif [ -d das_tool_result_bins ]; then
+            cp das_tool_result_bins/*.fa das_tool_bins/ 2>/dev/null || true
+        fi
     fi
 
     ${MultiqcTable.header('scgs_das_tool', 'DAS Tool Consensus Bins', 'Bin\tContigs\tAssembly size (bp)')}

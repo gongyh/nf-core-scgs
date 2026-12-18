@@ -32,12 +32,35 @@ jobs:
         with:
           version: "${{ matrix.NXF_VER }}"
 
+      - name: Test the pipeline contract CLI and MCP server
+        run: |
+          python3 -m venv "$RUNNER_TEMP/scgs-contract"
+          "$RUNNER_TEMP/scgs-contract/bin/python" -m pip install -r assets/contracts/mcp-requirements.txt
+          "$RUNNER_TEMP/scgs-contract/bin/python" -m unittest discover -s tests -p test_pipeline_contract.py
+          "$RUNNER_TEMP/scgs-contract/bin/python" -m unittest discover -s tests -p test_scgs_structured.py
+          "$RUNNER_TEMP/scgs-contract/bin/python" -m unittest discover -s tests -p test_scgs_mcp.py
+          "$RUNNER_TEMP/scgs-contract/bin/python" -m unittest discover -s tests -p test_scgs_provenance.py
+
       - name: Run pipeline with test data
         # nf-core: You can customise CI pipeline run tests as required
         # For example: adding multiple test runs with different parameters
         # Remember that you can parallelise this by using strategy.matrix
         run: |
           nextflow run ${GITHUB_WORKSPACE} -profile test,docker
+      - name: Check the SCGS artifact index
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          rows = json.loads(Path("results/pipeline_info/published.json").read_text())
+          reports = [row["files"] for row in rows if row.get("artifact_id") == "multiqc_report"]
+          assert reports and all(Path(report).is_file() for report in reports)
+          provenance = json.loads(Path("results/pipeline_info/provenance.json").read_text())
+          assert provenance["execution"]["state"] == "succeeded"
+          assert Path("results/ro-crate-metadata.json").is_file()
+          assert Path("results/pipeline_info/lineage").is_dir()
+          PY
   test_minimeta:
     name: Run minimeta workflow tests
     runs-on: ubuntu-latest
@@ -67,6 +90,37 @@ jobs:
         # Remember that you can parallelise this by using strategy.matrix
         run: |
           nextflow run ${GITHUB_WORKSPACE} -profile test_minimeta,docker
+      - name: Check the MINIMETA artifact index
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          rows = json.loads(Path("results/pipeline_info/published.json").read_text())
+          expected = {"contig_feature_matrix", "cleaned_joint_assembly", "multiqc_report"}
+          found = {row["artifact_id"] for row in rows if row.get("artifact_id") in expected and Path(row["files"]).is_file()}
+          assert found == expected, expected - found
+          PY
+      - name: Verify the structured MINIMETA export
+        run: |
+          python3 -m venv "$RUNNER_TEMP/scgs-structured"
+          cli_python="$RUNNER_TEMP/scgs-structured/bin/python"
+          "$cli_python" -m pip install -r assets/contracts/structured-requirements.txt
+          "$cli_python" bin/scgs_contract.py export results
+          "$cli_python" - <<'PY'
+          import json
+          from pathlib import Path
+
+          import pyarrow.parquet as pq
+
+          output = Path("results")
+          manifest = json.loads((output / "structured/manifest.json").read_text())
+          for name in ("samples", "assembly_contigs", "contig_coverage", "contig_4mer_frequencies", "bin_membership"):
+              entry = manifest["tables"][name]
+              assert entry["state"] == "available", name
+              table = pq.ParquetFile(output / entry["path"])
+              assert table.metadata.num_rows == entry["row_count"], name
+          PY
   test_mc:
     name: Run SCGS mc workflow tests
     runs-on: ubuntu-latest
