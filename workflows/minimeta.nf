@@ -218,8 +218,7 @@ if (params.fasta && !file(params.fasta).exists()) exit 1, "Fasta file not found:
 // Configure Checkm2 database
 checkm2_db = false
 if (params.checkm2_db) {
-    checkm2_db  = file(params.checkm2_db)
-    if ( !checkm2_db.exists() ) exit 1, "CheckM2 database not found: ${params.checkm2_db}"
+    checkm2_db = CheckM2Params.resolve(params.checkm2_db)
 } else {
     checkm2_db = file("/dev/null")
 }
@@ -455,7 +454,7 @@ summary = [:]
                 }
                 .collect()
                 .filter { bin_files -> !bin_files.isEmpty() }
-            checkm2_cooccurrence = CHECKM2_COOCCURRENCE(ch_cooccurrence_bins, 'fa', file(params.checkm2_db))
+            checkm2_cooccurrence = CHECKM2_COOCCURRENCE(ch_cooccurrence_bins, 'fa', checkm2_db)
             ch_multiqc_files = ch_multiqc_files.mix(checkm2_cooccurrence.map { result -> result.mqc_tsv }.collect().ifEmpty([]))
             ch_published = ch_published.mix(checkm2_cooccurrence.map { result -> [destination: 'CheckM2', files: result] })
         } else {

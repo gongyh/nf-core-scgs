@@ -69,6 +69,30 @@ class PipelineContractTest(unittest.TestCase):
             self.validate("scgs.sc", {"reads": "*_R{1,2}.fastq.gz"})
         self.assertEqual(raised.exception.detail["code"], "READS_NOT_PAIRED")
 
+    def test_checkm2_database_requires_named_directory_member_or_dmnd_file(self):
+        database_dir = self.directory / "checkm2_db"
+        database_dir.mkdir()
+        default_database = database_dir / "uniref100.KO.1.dmnd"
+        default_database.touch()
+        custom_database = database_dir / "custom.dmnd"
+        custom_database.touch()
+        nested_dir = self.directory / "nested_db"
+        nested_dir.mkdir()
+        (nested_dir / "other.dmnd").touch()
+        (self.directory / "database.txt").touch()
+        reads = {"reads": "*_R{1,2}.fastq.gz", "quickbin": True}
+
+        for value, expected in ((database_dir, default_database), (custom_database, custom_database)):
+            with self.subTest(value=value):
+                _, resolved, _, _ = self.validate("scgs.mc", {**reads, "checkm2_db": str(value)})
+                self.assertEqual(resolved["checkm2_db"], str(expected))
+
+        for value in (nested_dir, self.directory / "database.txt", self.directory / "missing.dmnd"):
+            with self.subTest(value=value), self.assertRaises(cli.ContractError) as raised:
+                self.validate("scgs.mc", {**reads, "checkm2_db": str(value)})
+            self.assertEqual(raised.exception.detail["code"], "INPUT_UNREADABLE")
+            self.assertEqual(raised.exception.detail["field"], "/params/checkm2_db")
+
     def test_result_uses_published_index_and_skips_disabled_outputs(self):
         request, params, revision, dirty = self.validate("scgs.sc", {"reads": "*_R{1,2}.fastq.gz", "ass": False})
         run_dir = self.directory / "run"

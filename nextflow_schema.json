@@ -457,7 +457,7 @@
                 },
                 "checkm2_db": {
                     "type": "string",
-                    "description": "Path of CheckM2 database."
+                    "description": "Path to a CheckM2 .dmnd file or a directory containing uniref100.KO.1.dmnd."
                 },
                 "blob_db": {
                     "type": "string",

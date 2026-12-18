@@ -18,6 +18,7 @@ process CHECKM2_DBDOWNLOAD {
     mkdir -p checkm2_db
     echo "Downloading CheckM2 database ..."
     checkm2 database --download --path checkm2_db
+    mv checkm2_db/CheckM2_database/uniref100.KO.1.dmnd checkm2_db/uniref100.KO.1.dmnd
     echo "CheckM2 database downloaded successfully"
 
     cat <<-END_VERSIONS > versions.yml
@@ -29,6 +30,7 @@ process CHECKM2_DBDOWNLOAD {
     stub:
     """
     mkdir -p checkm2_db
+    touch checkm2_db/uniref100.KO.1.dmnd
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

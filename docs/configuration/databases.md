@@ -68,7 +68,8 @@ directory.
 | `mdmcleaner`      | `mdmcleaner_db/gtdb/`                       | `--mdmcleaner --mdmcleaner_db /path/to/mdmcleaner_db`               | SCGS (prokaryotic SAG)             |
 | `fcs_gx`          | `fcs_gx_db/`                                | `--fcs_gx --fcs_gx_db /path/to/fcs_gx_db`                           | SCGS (bulk DNA and eukaryotic SAG) |
 
-`checkm2` enables CheckM2 quality assessment. In MINIMETA,
+`checkm2` enables CheckM2 quality assessment. Pass a `.dmnd` database file or a
+directory containing `uniref100.KO.1.dmnd` directly to `--checkm2_db`. In MINIMETA,
 `--run_cooccurrence_checkm` additionally runs CheckM2 on co-occurrence bins.
 
 `gtdb` enables GTDB-Tk classification when `--gtdbtk` is true (the default).

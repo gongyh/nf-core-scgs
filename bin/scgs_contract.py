@@ -21,7 +21,6 @@ ROOT = Path(__file__).resolve().parents[1]
 INPUT_PATHS = {
     "fasta": "file",
     "assemblies": "file",
-    "checkm2_db": "directory",
     "eukcc_db": "directory",
     "gtdb": "directory",
     "metabuli_db": "directory",
@@ -111,6 +110,17 @@ def validate_request_data(request, input_dir, contract):
     validate_schema(request, schema, registry)
 
     params = request["params"].copy()
+    if "checkm2_db" in params:
+        field = "/params/checkm2_db"
+        database = local_path(params["checkm2_db"], input_dir, field)
+        if database.is_dir():
+            database = database / "uniref100.KO.1.dmnd"
+        if not database.name.endswith(".dmnd") or not database.is_file() or not os.access(database, os.R_OK):
+            raise ContractError(
+                "INPUT_UNREADABLE", "Expected a readable .dmnd file or a directory containing uniref100.KO.1.dmnd", field
+            )
+        params["checkm2_db"] = str(database)
+
     for key, kind in INPUT_PATHS.items():
         if key not in params:
             continue

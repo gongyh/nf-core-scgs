@@ -583,8 +583,7 @@ if (mc_mode) {
 // Configure Checkm2 database
 checkm2_db = false
 if (params.checkm2_db) {
-    checkm2_db  = file(params.checkm2_db)
-    if ( !checkm2_db.exists() ) exit 1, "CheckM2 database not found: ${params.checkm2_db}"
+    checkm2_db = CheckM2Params.resolve(params.checkm2_db)
 } else {
     checkm2_db = file("/dev/null")
 }
