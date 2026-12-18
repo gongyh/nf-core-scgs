@@ -20,9 +20,11 @@ PROVENANCE = Path('pipeline_info/provenance.json')
 SCHEMA = ROOT / 'assets/contracts/provenance.schema.json'
 DB_MANIFEST = 'database.manifest.json'
 DB_PARAMS = {'gtdb', 'pgap_dir', 'DNABERTS_dir', 'kofam_profile', 'kofam_kolist', 'helixer_modle_file'}
-FILE_PARAMS = {'fasta', 'gff', 'vcf', 'graph_vcf', 'assemblies', 'input', 'host_ref', 'ref', 'refs_fna',
-               'prokka_proteins', 'pgap_organisms', 'fcs_gx_taxids', 'coreGenesFile', 'multiqc_config',
-               'bulk_abundance', 'uniprot_taxids'}
+FILE_PARAMS = {
+    'fasta', 'gff', 'vcf', 'graph_vcf', 'assemblies', 'input', 'host_ref', 'ref', 'refs_fna',
+    'prokka_proteins', 'pgap_organisms', 'fcs_gx_taxids', 'coreGenesFile', 'multiqc_config',
+    'bulk_abundance', 'uniprot_taxids',
+}
 DB_SOURCES = {
     'gtdb': ('r232', 'https://data.gtdb.ecogenomic.org/releases/release232/232.0/auxillary_files/gtdbtk_package/full_package/gtdbtk_r232_data.tar.gz'),
     'metabuli': ('GTDB r226', 'https://opendata.mmseqs.org/metabuli/gtdb226.tar.gz'),
@@ -121,14 +123,18 @@ def database_manifest(path, name, prepared=False, stub=False):
             try:
                 manifest = read_json(candidate)
                 if manifest.get('schema_version') == '1.0.0' and isinstance(manifest.get('files'), list):
-                    return {**manifest, 'path': str(path), 'manifest_root': str(candidate.parent),
-                            'manifest': identity(candidate)}
+                    return {
+                        **manifest, 'path': str(path), 'manifest_root': str(candidate.parent),
+                        'manifest': identity(candidate),
+                    }
             except (OSError, ValueError):
                 continue
     release, source = DB_SOURCES.get(name, (None, None)) if prepared else (None, None)
     evidence = {}
-    for candidate in ('VERSION', 'version.txt', 'version.json', 'DB_versions.txt', 'metadata/metadata.txt',
-                      'db/version.json', 'db-light/version.json', 'all.manifest'):
+    for candidate in (
+        'VERSION', 'version.txt', 'version.json', 'DB_versions.txt', 'metadata/metadata.txt',
+        'db/version.json', 'db-light/version.json', 'all.manifest',
+    ):
         metadata = root / candidate
         if metadata.is_file() and metadata.stat().st_size <= 1024 * 1024:
             try:
@@ -154,9 +160,11 @@ def database_manifest(path, name, prepared=False, stub=False):
                 except ValueError:
                     pass
     files = [identity(member, member.relative_to(root).as_posix()) for member in (tree_files(path) if path.is_dir() else [path])]
-    result = {'schema_version': '1.0.0', 'name': name, 'release': release, 'source': source,
-              'captured_at': now(), 'stub': stub, 'version_evidence': evidence, 'files': files,
-              'kind': 'directory' if path.is_dir() else 'file'}
+    result = {
+        'schema_version': '1.0.0', 'name': name, 'release': release, 'source': source,
+        'captured_at': now(), 'stub': stub, 'version_evidence': evidence, 'files': files,
+        'kind': 'directory' if path.is_dir() else 'file',
+    }
     if prepared:
         write_json(manifest_path, result)
         result['manifest'] = identity(manifest_path)
@@ -262,11 +270,18 @@ def initial_record(metadata, output=None):
         revision = command(['git', 'rev-parse', 'HEAD'], project) or revision
         status = command(['git', 'status', '--porcelain', '--untracked-files=normal'], project)
         dirty = bool(status) if status is not None else None
-    record = {'schema_version': '1.0.0', 'pipeline': {'name': 'gongyh/nf-core-scgs',
-               'version': metadata.get('pipeline_version'), 'revision': revision, 'dirty': dirty},
-              'execution': {**{k: v for k, v in metadata.items() if k not in {'parameters', 'revision', 'pipeline_version'}},
-                            'state': 'running'},
-              'parameters': params, 'inputs': inputs, 'databases': databases, 'outputs': [], 'software': {}, 'lineage': {}}
+    record = {
+        'schema_version': '1.0.0',
+        'pipeline': {
+            'name': 'gongyh/nf-core-scgs',
+            'version': metadata.get('pipeline_version'), 'revision': revision, 'dirty': dirty,
+        },
+        'execution': {
+            **{k: v for k, v in metadata.items() if k not in {'parameters', 'revision', 'pipeline_version'}},
+            'state': 'running',
+        },
+        'parameters': params, 'inputs': inputs, 'databases': databases, 'outputs': [], 'software': {}, 'lineage': {},
+    }
     if output is not None:
         write_json(output / PROVENANCE, record)
         shutil.copyfile(SCHEMA, output / PROVENANCE.with_name('provenance.schema.json'))
@@ -351,8 +366,10 @@ def finish_record(output, metadata):
             for item in matching:
                 item['sample_id'] = sample
             if not matching:
-                record['inputs'].append({'path': name, 'parameter': 'sample_input', 'sample_id': sample,
-                                         'sha256': None, 'reason': 'Input not resolved by launch snapshot'})
+                record['inputs'].append({
+                    'path': name, 'parameter': 'sample_input', 'sample_id': sample,
+                    'sha256': None, 'reason': 'Input not resolved by launch snapshot',
+                })
     published = published_paths(output, record['execution'].get('started_at'))
     if record['execution']['entrypoint'] == 'prepare_databases':
         prepared = []
@@ -390,9 +407,11 @@ def finish_record(output, metadata):
                 outputs.append(identity(file, relative))
     record['outputs'] = outputs
     record['software'] = software_inventory(output, record['execution'])
-    links = {'nextflow_store': 'pipeline_info/lineage', 'ro_crate': 'ro-crate-metadata.json',
-             'trace': 'pipeline_info/execution_trace.txt', 'published_index': 'pipeline_info/published.json',
-             'structured_manifest': 'structured/manifest.json'}
+    links = {
+        'nextflow_store': 'pipeline_info/lineage', 'ro_crate': 'ro-crate-metadata.json',
+        'trace': 'pipeline_info/execution_trace.txt', 'published_index': 'pipeline_info/published.json',
+        'structured_manifest': 'structured/manifest.json',
+    }
     record['lineage'] = {key: value for key, value in links.items() if (output / value).exists()}
     write_json(path, record)
     return record
@@ -440,8 +459,10 @@ def verify(record, output):
             return
         actual = identity(path)
         state = 'match' if actual['sha256'] == expected['sha256'] else 'mismatch'
-        checks.append({'category': category, 'path': expected['path'], 'state': state,
-                       'expected_sha256': expected['sha256'], 'actual_sha256': actual['sha256']})
+        checks.append({
+            'category': category, 'path': expected['path'], 'state': state,
+            'expected_sha256': expected['sha256'], 'actual_sha256': actual['sha256'],
+        })
 
     for item in record['inputs']:
         check(item, local_path(item['path'], Path('/')), 'input')

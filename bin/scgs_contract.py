@@ -326,8 +326,14 @@ def export_structured(output, contract, run=None):
 
 
 def describe_contract(contract):
-    schema_keys = ("request_schema", "run_schema", "parameter_schema", "structured_schema", "structured_tables",
-                   "provenance_schema")
+    schema_keys = (
+        "request_schema",
+        "run_schema",
+        "parameter_schema",
+        "structured_schema",
+        "structured_tables",
+        "provenance_schema",
+    )
     return {**contract, "schemas": {key: read_json(ROOT / contract[key]) for key in schema_keys}}
 
 
