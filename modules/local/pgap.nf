@@ -7,7 +7,7 @@ def shellQuote(value: String) {
 process PGAP {
     tag "$meta.id"
     label 'process_medium'
-    container "docker.io/ncbi/pgap:${ProkaryoticAnnotationParams.DEFAULT_PGAP_VERSION}"
+    container "quay.io/scgs/pgap:${ProkaryoticAnnotationParams.DEFAULT_PGAP_VERSION}"
 
     input:
     tuple(meta: Map, fasta: Path, organism: String)

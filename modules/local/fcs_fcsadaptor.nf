@@ -5,7 +5,7 @@ process FCS_FCSADAPTOR {
     tag "${meta.id}"
     label 'process_low'
     // Nextflow's container launcher needs Bash, which is present in the upstream module's image.
-    container 'docker.io/ncbi/fcs-adaptor:0.5.0'
+    container 'quay.io/scgs/fcs-adaptor:0.5.0'
 
     input:
     tuple(meta: Map, assembly: Path)

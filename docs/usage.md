@@ -375,7 +375,7 @@ KOfam and EggNOG use the selected annotator's proteins when configured.
   directory as `--pgap_dir`. An existing installation can also be used by
   passing the directory containing `VERSION` and `input-<version>/`.
   Use a container profile to run PGAP. Nextflow uses
-  `docker.io/ncbi/pgap:2026-06-18.build8602` with reference data from the
+  `quay.io/scgs/pgap:2026-06-18.build8602` with reference data from the
   same release. The workflow
   requests draft annotations and writes them under `pgap/<id>/`. [Database preparation](configuration/databases.md#prepare-databases) · [NCBI PGAP installation](https://github.com/ncbi/pgap/wiki/Installation)
 - **Bakta** uses the compatible database supplied via `--bakta_db` and writes
