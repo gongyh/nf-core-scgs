@@ -96,6 +96,10 @@ def validate_request(path, contract):
         request = read_json(path)
     except (OSError, ValueError) as error:
         raise ContractError("REQUEST_UNREADABLE", str(error)) from error
+    return validate_request_data(request, path.parent, contract)
+
+
+def validate_request_data(request, input_dir, contract):
     schema = read_json(ROOT / contract["request_schema"])
     parameter_schema = read_json(ROOT / contract["parameter_schema"])
     registry = Registry().with_resource(
@@ -108,14 +112,14 @@ def validate_request(path, contract):
         if key not in params:
             continue
         field = f"/params/{key}"
-        input_path = local_path(params[key], path.parent, field)
+        input_path = local_path(params[key], input_dir, field)
         correct_kind = input_path.is_file() if kind == "file" else input_path.is_dir()
         if not correct_kind or not os.access(input_path, os.R_OK):
             raise ContractError("INPUT_UNREADABLE", f"Expected a readable {kind}", field)
         params[key] = str(input_path)
 
     if "reads" in params:
-        reads = str(local_path(params["reads"], path.parent, "/params/reads"))
+        reads = str(local_path(params["reads"], input_dir, "/params/reads"))
         validate_reads(reads, params.get("single_end", False))
         params["reads"] = reads
 
@@ -222,7 +226,7 @@ def timestamp():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def run_pipeline(run_dir, request, params, revision, dirty, contract):
+def run_pipeline(run_dir, request, params, revision, dirty, contract, *, run_id=None):
     run_dir = run_dir.resolve()
     output = run_dir / "results"
     nextflow_params = params.copy()
@@ -241,7 +245,7 @@ def run_pipeline(run_dir, request, params, revision, dirty, contract):
 
     result = {
         "contract_version": contract["contract_version"],
-        "run_id": str(uuid4()),
+        "run_id": run_id or str(uuid4()),
         "entrypoint": entrypoint,
         "pipeline_revision": revision,
         "pipeline_dirty": dirty,
@@ -294,6 +298,22 @@ def export_structured(output, contract, run=None):
         raise ContractError("STRUCTURED_OUTPUT_FAILED", str(error)) from error
 
 
+def describe_contract(contract):
+    schema_keys = ("request_schema", "run_schema", "parameter_schema", "structured_schema", "structured_tables")
+    return {**contract, "schemas": {key: read_json(ROOT / contract[key]) for key in schema_keys}}
+
+
+def require_structured_dependencies(request):
+    if request.get("structured_output"):
+        from scgs_structured import check_dependencies
+
+        if not check_dependencies():
+            raise ContractError(
+                "STRUCTURED_DEPENDENCY_MISSING",
+                "Install assets/contracts/structured-requirements.txt to enable structured output",
+            )
+
+
 def main():
     parser = argparse.ArgumentParser(description="Discover, validate, and run the SCGS pipeline contract")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -308,9 +328,7 @@ def main():
     contract = read_json(ROOT / "pipeline.contract.json")
     try:
         if args.command == "describe":
-            schema_keys = ("request_schema", "run_schema", "parameter_schema", "structured_schema", "structured_tables")
-            schemas = {key: read_json(ROOT / contract[key]) for key in schema_keys}
-            result, code = {**contract, "schemas": schemas}, 0
+            result, code = describe_contract(contract), 0
         elif args.command == "status":
             try:
                 result = read_json(args.run_dir / "run.json")
@@ -325,14 +343,7 @@ def main():
             if args.command == "validate":
                 result, code = {"valid": True, "entrypoint": request["entrypoint"]}, 0
             else:
-                if request.get("structured_output"):
-                    from scgs_structured import check_dependencies
-
-                    if not check_dependencies():
-                        raise ContractError(
-                            "STRUCTURED_DEPENDENCY_MISSING",
-                            "Install assets/contracts/structured-requirements.txt to enable structured output",
-                        )
+                require_structured_dependencies(request)
                 result, code = run_pipeline(args.run_dir, request, params, revision, dirty, contract)
     except ContractError as error:
         result, code = {"error": error.detail}, 2

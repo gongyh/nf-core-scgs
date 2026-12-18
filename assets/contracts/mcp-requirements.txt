@@ -1,0 +1,2 @@
+-r structured-requirements.txt
+mcp>=1.12,<2

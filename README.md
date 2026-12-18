@@ -53,7 +53,7 @@ The gongyh/nf-core-scgs pipeline comes with documentation about the pipeline, fo
 3. [Running the pipeline](docs/usage.md)
 4. [Output and how to interpret the results](docs/output.md)
 5. [Troubleshooting](docs/troubleshooting.md)
-6. [AI-ready pipeline contract and structured exports](docs/pipeline_contract.md)
+6. [AI-ready pipeline contract, MCP server and structured exports](docs/pipeline_contract.md)
 7. [MINIMETA workflow guide](MINIMETA.md)
 
 ## Related publications

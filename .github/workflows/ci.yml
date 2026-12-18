@@ -32,12 +32,13 @@ jobs:
         with:
           version: "${{ matrix.NXF_VER }}"
 
-      - name: Test the pipeline contract CLI
+      - name: Test the pipeline contract CLI and MCP server
         run: |
           python3 -m venv "$RUNNER_TEMP/scgs-contract"
-          "$RUNNER_TEMP/scgs-contract/bin/python" -m pip install -r assets/contracts/structured-requirements.txt
+          "$RUNNER_TEMP/scgs-contract/bin/python" -m pip install -r assets/contracts/mcp-requirements.txt
           "$RUNNER_TEMP/scgs-contract/bin/python" -m unittest discover -s tests -p test_pipeline_contract.py
           "$RUNNER_TEMP/scgs-contract/bin/python" -m unittest discover -s tests -p test_scgs_structured.py
+          "$RUNNER_TEMP/scgs-contract/bin/python" -m unittest discover -s tests -p test_scgs_mcp.py
 
       - name: Run pipeline with test data
         # nf-core: You can customise CI pipeline run tests as required

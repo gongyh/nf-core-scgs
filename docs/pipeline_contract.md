@@ -2,6 +2,57 @@
 
 The versioned contract lets agents and other programs discover supported inputs, run the pipeline, and consume results using JSON and typed Parquet. The five entry points are `scgs.sc`, `scgs.bulk`, `scgs.mc`, `minimeta`, and `prepare_databases`. The contract manifest maps each entry point to Nextflow parameters and lists its public artifacts. [Contract manifest](../pipeline.contract.json) · [Request schema](../assets/contracts/request.schema.json)
 
+## Connect an MCP client
+
+SCGS provides a local Model Context Protocol (MCP) server for Linux and macOS using Python 3.11+ and stdio. Install it from the repository root. Nextflow and any dependencies for the requested profile must be available on the server host.
+
+```bash
+python3 -m venv .tools/scgs-mcp
+.tools/scgs-mcp/bin/python -m pip install -r assets/contracts/mcp-requirements.txt
+```
+
+For an MCP client that accepts JSON server configuration, register the server using absolute paths to the checkout and its virtual environment.
+
+```json
+{
+  "mcpServers": {
+    "scgs": {
+      "command": "/path/to/nf-core-scgs/.tools/scgs-mcp/bin/python",
+      "args": ["/path/to/nf-core-scgs/bin/scgs_mcp.py", "--runs-dir", "/path/to/nf-core-scgs/results/mcp-runs"]
+    }
+  }
+}
+```
+
+The server uses the checkout directory as the default base for relative input paths. Set `--input-dir` to a different directory when your datasets are stored elsewhere. Absolute input paths are also supported. The server operates with the permissions of the local user who starts it, so use it with trusted local clients.
+
+| Tool                | Arguments                                                | Purpose                                                                |
+| ------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `describe_pipeline` | None                                                     | Discover entry points, schemas, and table definitions.                 |
+| `validate_request`  | `request`                                                | Validate a Contract JSON object and the local input files.             |
+| `submit_run`        | `request`                                                | Submit an asynchronous analysis and return a run ID.                   |
+| `get_run_status`    | `run_id`                                                 | Poll for submitted, running, succeeded, failed, or interrupted status. |
+| `get_results`       | `run_id`                                                 | Locate published artifacts and the optional structured manifest.       |
+| `query_table`       | `run_id`, `table`, optional `columns`, `offset`, `limit` | Read selected Parquet columns in pages of up to 1,000 rows.            |
+
+Call `describe_pipeline` to obtain the complete request schema. Use the same request object as the CLI example below, with `structured_output: true` if you want to query Parquet tables. After `submit_run`, keep the returned `run_id` and poll `get_run_status` until it reaches a terminal state. Background analysis continues if the MCP client disconnects. Reconnect using the same `--runs-dir` to recover its status.
+
+Each submission gets its own directory under `--runs-dir` (default `results/mcp-runs`). It contains the resolved request, a worker log and a `run/` directory with the standard Contract outputs and Nextflow logs. The response includes the absolute `run_dir`; resolve artifact paths against it. Use a run directory outside the checkout or under an ignored directory when using a clean pinned Git revision.
+
+For an example Parquet query after a successful structured export, call `query_table` with these arguments.
+
+```json
+{
+  "run_id": "<returned run ID>",
+  "table": "assembly_contigs",
+  "columns": ["contig_id", "length_bp"],
+  "offset": 0,
+  "limit": 20
+}
+```
+
+Pass the returned `next_offset` to fetch the next page. A null value means the table has no more rows. A skipped table returns its reason.
+
 ## Discover and validate a request
 
 Run these commands from the repository root with Nextflow on your `PATH` and the dependencies for the selected Nextflow profile available on the launch host. Install `requirements.txt` if you only need the JSON CLI. The structured requirements also include the Parquet dependencies.
