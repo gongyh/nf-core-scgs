@@ -1,3 +1,7 @@
+---
+title: Installation
+---
+
 # gongyh/nf-core-scgs: Installation
 
 To start using the gongyh/nf-core-scgs pipeline, follow the steps below:
@@ -21,14 +25,14 @@ To start using the gongyh/nf-core-scgs pipeline, follow the steps below:
 
 ## Install NextFlow
 
-Nextflow runs on most POSIX systems (Linux, Mac OSX etc). It can be installed by running the following commands:
+SCGS requires Nextflow 26.04.0 or later and Java 17 or later. Nextflow runs on Linux, macOS and other POSIX systems. Install it using:
 
 ```bash
-# Make sure that Java v8+ is installed:
+# Java 17 or later is required:
 java -version
 
 # Install Nextflow
-curl -fsSL get.nextflow.io | bash
+curl -fsSL https://get.nextflow.io | bash
 
 # Add Nextflow binary to your PATH:
 mv nextflow ~/bin/
@@ -53,7 +57,7 @@ wget https://github.com/gongyh/nf-core-scgs/archive/master.zip
 mkdir -p ~/my-pipelines/nf-core/
 unzip master.zip -d ~/my-pipelines/nf-core/
 cd ~/my_data/
-nextflow run ~/my-pipelines/gongyh/nf-core-scgs-master
+nextflow run ~/my-pipelines/nf-core/nf-core-scgs-master
 ```
 
 To stop nextflow from looking for updates online, you can tell it to run in offline mode by specifying the following environment variable in your ~/.bashrc file:
@@ -68,7 +72,7 @@ If you would like to make changes to the pipeline, it's best to make a fork on G
 
 ## Pipeline configuration
 
-By default, the pipeline loads a basic server configuration [`conf/base.config`](../conf/base.config)
+By default, the pipeline loads a basic server configuration [`conf/base.config`](https://github.com/gongyh/nf-core-scgs/blob/HEAD/conf/base.config)
 This uses a number of sensible defaults for process requirements and is suitable for running
 on a simple (if powerful!) local server.
 

@@ -1,3 +1,7 @@
+---
+title: Bulk species dominance
+---
+
 # Bulk Species Dominance Module
 
 SCGS and MINIMETA can compare candidate MAG species from GTDB-Tk with a

@@ -1,3 +1,7 @@
+---
+title: Database configuration
+---
+
 # Database Configuration
 
 `gongyh/nf-core-scgs` can download the databases used by its SCGS and
@@ -172,7 +176,7 @@ must obtain and configure the following independently when needed:
 | MGPG database                                 | `--mgpg_db`                        | Pangenome analysis                                  |
 
 See the [SCGS usage guide](../usage.md) and the
-[MINIMETA workflow guide](../../MINIMETA.md) for the analysis options that
+[MINIMETA workflow guide](../minimeta.md) for the analysis options that
 activate these resources.
 
 ## Operational Notes

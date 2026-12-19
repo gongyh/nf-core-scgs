@@ -1,3 +1,7 @@
+---
+title: Cluster configuration
+---
+
 # gongyh/nf-core-scgs: Configuration for other clusters
 
 It is entirely possible to run this pipeline on other clusters, though you will need to set up your own config file so that the pipeline knows how to work with your cluster.
@@ -6,7 +10,7 @@ It is entirely possible to run this pipeline on other clusters, though you will 
 
 If you are the only person to be running this pipeline, you can create your config file as `~/.nextflow/config` and it will be applied every time you run Nextflow. Alternatively, save the file anywhere and reference it when running the pipeline with `-c path/to/config` (see the [Nextflow documentation](https://www.nextflow.io/docs/latest/config.html) for more).
 
-A basic configuration comes with the pipeline, which loads the [`conf/base.config`](../../conf/base.config) by default. This means that you only need to configure the specifics for your system and overwrite any defaults that you want to change.
+A basic configuration comes with the pipeline, which loads the [`conf/base.config`](https://github.com/gongyh/nf-core-scgs/blob/HEAD/conf/base.config) by default. This means that you only need to configure the specifics for your system and overwrite any defaults that you want to change.
 
 ## Cluster Environment
 

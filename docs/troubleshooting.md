@@ -1,3 +1,7 @@
+---
+title: Troubleshooting
+---
+
 # gongyh/nf-core-scgs: Troubleshooting
 
 <!-- nf-core: Change this documentation if these parameters/errors are not relevant for your workflow -->

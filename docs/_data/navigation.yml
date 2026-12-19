@@ -1,0 +1,32 @@
+- title: Get started
+  items:
+    - title: Overview
+      url: /
+    - title: Installation
+      url: /installation.html
+    - title: SCGS usage
+      url: /usage.html
+    - title: MINIMETA workflow
+      url: /minimeta.html
+- title: Configuration
+  items:
+    - title: Databases
+      url: /configuration/databases.html
+    - title: Local execution
+      url: /configuration/local.html
+    - title: Cluster configuration
+      url: /configuration/adding_your_own.html
+    - title: Reference genomes
+      url: /configuration/reference_genomes.html
+- title: Results and integration
+  items:
+    - title: Output and results
+      url: /output.html
+    - title: Bulk species dominance
+      url: /bulk_species_dominance.html
+    - title: AI-ready pipeline contract
+      url: /pipeline_contract.html
+- title: Resources
+  items:
+    - title: Troubleshooting
+      url: /troubleshooting.html

@@ -1,3 +1,7 @@
+---
+title: Reference genomes
+---
+
 # gongyh/nf-core-scgs: Reference Genomes Configuration
 
 The gongyh/nf-core-scgs pipeline needs a reference genome for alignment and annotation.

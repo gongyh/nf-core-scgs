@@ -12,3 +12,5 @@ testing*
 bin/
 bin/dcvbin/
 ro-crate-metadata.json
+# Jekyll renders the Liquid template into valid JSON.
+docs/search.json

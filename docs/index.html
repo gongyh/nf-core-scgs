@@ -1,0 +1,111 @@
+---
+title: SCGS documentation
+home: true
+permalink: /
+description: Reproducible analysis of single-cell genomes, pure cultures, and mini-metagenomes with Nextflow.
+---
+
+<section class="hero">
+  <img class="hero-logo" src="{{ '/images/nf-core-gongyh-scgs_logo.png' | relative_url }}" alt="nf-core SCGS" />
+  <h1>
+    Single-cell genome<br class="hero-break" />
+    sequencing analysis
+  </h1>
+  <p>
+    From sequencing reads to genomes, taxonomic classification, and functional annotation. Reproducible workflows for
+    single cells, pure cultures, and mini-metagenomes built with Nextflow.
+  </p>
+  <div class="hero-actions">
+    <a class="action primary" href="{{ '/installation.html' | relative_url }}"
+      >Get started <span aria-hidden="true">→</span></a
+    >
+    <a class="action" href="https://github.com/gongyh/nf-core-scgs">View on GitHub <span aria-hidden="true">↗</span></a>
+  </div>
+  <p class="requirements">Nextflow ≥ 26.04.0 · Java ≥ 17 · Docker, Podman, Apptainer, Singularity or Conda</p>
+</section>
+
+<section class="quickstart">
+  <h2>Quick start</h2>
+  <p>Run the bundled test dataset using a local checkout and Docker.</p>
+  <pre><code>git clone https://github.com/gongyh/nf-core-scgs.git
+cd nf-core-scgs
+nextflow run . -profile test_local,docker</code></pre>
+  <a href="{{ '/installation.html' | relative_url }}">Installation and runtime configuration →</a>
+</section>
+
+<section>
+  <h2>Choose your workflow</h2>
+  <div class="mode-grid">
+    <a class="mode-card mode-sc" href="{{ '/usage.html' | relative_url }}#scgs-modes">
+      <code>--mode sc</code>
+      <h3>Single-cell genomes</h3>
+      <p>Assemble and analyze single amplified genomes (SAGs). Reference-based analysis is available.</p>
+      <span>SCGS single-cell mode →</span>
+    </a>
+    <a class="mode-card mode-bulk" href="{{ '/usage.html' | relative_url }}#scgs-modes">
+      <code>--mode bulk</code>
+      <h3>Pure cultures</h3>
+      <p>Assemble and annotate genomes from pure-culture reads or existing assemblies.</p>
+      <span>SCGS bulk mode →</span>
+    </a>
+    <a class="mode-card mode-mc" href="{{ '/usage.html' | relative_url }}#scgs-modes">
+      <code>--mode mc</code>
+      <h3>Multi-cell samples</h3>
+      <p>Assemble and bin each mini-metagenome independently with complementary binning methods.</p>
+      <span>SCGS multi-cell mode →</span>
+    </a>
+    <a class="mode-card mode-mini" href="{{ '/minimeta.html' | relative_url }}">
+      <code>--minimeta</code>
+      <h3>MINIMETA</h3>
+      <p>
+        Jointly assemble multiple samples and use coverage and sequence features to recover metagenome-assembled
+        genomes.
+      </p>
+      <span>MINIMETA guide →</span>
+    </a>
+  </div>
+</section>
+
+<section class="workflow-overview">
+  <h2>Workflow overviews</h2>
+  <figure>
+    <a href="{{ '/diagrams/scgs.svg' | relative_url }}"
+      ><img src="{{ '/diagrams/scgs.svg' | relative_url }}" alt="SCGS processing stages for bulk, sc and mc modes"
+    /></a>
+    <figcaption>
+      SCGS read preparation, per-sample assembly, genome analysis and mini-metagenome binning.
+      <a href="{{ '/diagrams/scgs.svg' | relative_url }}">Open full diagram ↗</a>
+    </figcaption>
+  </figure>
+  <figure>
+    <a href="{{ '/diagrams/minimeta.svg' | relative_url }}"
+      ><img
+        loading="lazy"
+        src="{{ '/diagrams/minimeta.svg' | relative_url }}"
+        alt="MINIMETA joint assembly, coverage estimation, binning and annotation"
+    /></a>
+    <figcaption>
+      MINIMETA joint assembly, read remapping, binning and annotation.
+      <a href="{{ '/diagrams/minimeta.svg' | relative_url }}">Open full diagram ↗</a>
+    </figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>Explore the documentation</h2>
+  <div class="resource-grid">
+    <a href="{{ '/configuration/databases.html' | relative_url }}"
+      ><strong>Prepare databases</strong><span>Download and reuse shared reference resources.</span></a
+    >
+    <a href="{{ '/output.html' | relative_url }}"
+      ><strong>Interpret results</strong><span>Find reports, bins, annotations and structured outputs.</span></a
+    >
+    <a href="{{ '/pipeline_contract.html' | relative_url }}"
+      ><strong>Integrate with AI and MCP</strong
+      ><span>Discover workflow contracts, submit runs and query Parquet results.</span></a
+    >
+    <a href="{{ '/troubleshooting.html' | relative_url }}"
+      ><strong>Troubleshooting</strong><span>Resolve common execution and input problems.</span></a
+    >
+  </div>
+</section>
