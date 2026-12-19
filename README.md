@@ -40,7 +40,7 @@ or $ ./nextflow run nf-core-scgs -profile test_local,conda
 
 ## Documentation
 
-The gongyh/nf-core-scgs pipeline comes with documentation about the pipeline, found in the `docs/` directory:
+Visit the [SCGS documentation website](https://gongyh.github.io/nf-core-scgs/) or browse the guides in the `docs/` directory:
 
 1. [Installation](docs/installation.md)
 2. Pipeline configuration
@@ -54,7 +54,7 @@ The gongyh/nf-core-scgs pipeline comes with documentation about the pipeline, fo
 4. [Output and how to interpret the results](docs/output.md)
 5. [Troubleshooting](docs/troubleshooting.md)
 6. [AI-ready pipeline contract, MCP server and structured exports](docs/pipeline_contract.md)
-7. [MINIMETA workflow guide](MINIMETA.md)
+7. [MINIMETA workflow guide](docs/minimeta.md)
 
 ## Related publications
 

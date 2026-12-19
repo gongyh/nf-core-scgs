@@ -1,3 +1,7 @@
+---
+title: Local execution
+---
+
 # gongyh/nf-core-scgs: Local Configuration
 
 If running the pipeline in a local environment, we highly recommend using either Docker or Singularity.

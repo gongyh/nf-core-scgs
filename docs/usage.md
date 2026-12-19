@@ -1,3 +1,7 @@
+---
+title: SCGS usage
+---
+
 # gongyh/nf-core-scgs: Usage
 
 ## Table of contents
@@ -67,7 +71,7 @@ This will launch the pipeline with the `docker` configuration profile. See below
 SCGS assembles reads with SPAdes by default (`--ass true`). To skip assembly,
 set `--ass false`; reference-based analyses can still use `--fasta` or a
 configured `--genome`. The MINIMETA workflow also assembles by default; see the
-[MINIMETA guide](../MINIMETA.md) for using `--ass false` with a preassembled
+[MINIMETA guide](minimeta.md) for using `--ass false` with a preassembled
 metagenome FASTA.
 
 SCGS automatically cleans SPAdes contigs and final PASA scaffolds with
@@ -123,7 +127,7 @@ nextflow run . -profile base,docker --reads '*_R{1,2}.fastq.gz' \
     --eukcc_db /path/to/eukcc_db
 ```
 
-Use the [MINIMETA workflow](../MINIMETA.md) to assemble multiple input
+Use the [MINIMETA workflow](minimeta.md) to assemble multiple input
 samples jointly.
 
 #### TaxVAMB in mc mode
@@ -404,7 +408,7 @@ The pipeline config files come bundled with paths to the illumina iGenomes refer
 
 There are 31 different species supported in the iGenomes references. To run the pipeline, you must specify which to use with the `--genome` flag.
 
-You can find the keys to specify the genomes in the [iGenomes config file](../conf/igenomes.config). Common genomes that are supported are:
+You can find the keys to specify the genomes in the [iGenomes config file](https://github.com/gongyh/nf-core-scgs/blob/HEAD/conf/igenomes.config). Common genomes that are supported are:
 
 - Human
   - `--genome GRCh37`

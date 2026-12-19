@@ -1,1 +1,23 @@
+# GitHub Pages publishes the documentation from the docs directory.
 theme: jekyll-theme-cayman
+title: SCGS
+description: Single-cell genome sequencing and mini-metagenome analysis
+url: https://gongyh.github.io
+baseurl: /nf-core-scgs
+repository: gongyh/nf-core-scgs
+lang: en
+markdown: kramdown
+kramdown:
+  input: GFM
+plugins:
+  - jekyll-relative-links
+  - jekyll-seo-tag
+relative_links:
+  enabled: true
+  collections: false
+defaults:
+  - scope:
+      path: ""
+      type: pages
+    values:
+      layout: default

@@ -1,6 +1,10 @@
+---
+title: AI-ready pipeline contract
+---
+
 # AI-ready pipeline contract
 
-The versioned contract lets agents and other programs discover supported inputs, run the pipeline, and consume results using JSON and typed Parquet. The five entry points are `scgs.sc`, `scgs.bulk`, `scgs.mc`, `minimeta`, and `prepare_databases`. The contract manifest maps each entry point to Nextflow parameters and lists its public artifacts. [Contract manifest](../pipeline.contract.json) · [Request schema](../assets/contracts/request.schema.json)
+The versioned contract lets agents and other programs discover supported inputs, run the pipeline, and consume results using JSON and typed Parquet. The five entry points are `scgs.sc`, `scgs.bulk`, `scgs.mc`, `minimeta`, and `prepare_databases`. The contract manifest maps each entry point to Nextflow parameters and lists its public artifacts. [Contract manifest](https://github.com/gongyh/nf-core-scgs/blob/HEAD/pipeline.contract.json) · [Request schema](https://github.com/gongyh/nf-core-scgs/blob/HEAD/assets/contracts/request.schema.json)
 
 ## Connect an MCP client
 
@@ -118,7 +122,7 @@ python3 bin/scgs_contract.py status runs/minimeta-001
 
 `run` runs synchronously and requires a fresh local run directory. A second process can use `status` to read `run.json` while Nextflow runs. The directory also contains the resolved `params.json`, `console.log`, `nextflow.log`, and the published `results/` tree.
 
-Read `state` and `artifacts.<id>.files` in `run.json` to locate results. Paths are relative to the run directory. Per-sample entries include `sample_id`. An artifact can be `available`, `skipped`, or `missing`. A missing required artifact marks the run as failed even when Nextflow exits successfully. A completed structured export adds `structured_manifest` to the run response. [Run response schema](../assets/contracts/run.schema.json)
+Read `state` and `artifacts.<id>.files` in `run.json` to locate results. Paths are relative to the run directory. Per-sample entries include `sample_id`. An artifact can be `available`, `skipped`, or `missing`. A missing required artifact marks the run as failed even when Nextflow exits successfully. A completed structured export adds `structured_manifest` to the run response. [Run response schema](https://github.com/gongyh/nf-core-scgs/blob/HEAD/assets/contracts/run.schema.json)
 
 The CLI uses exit code 0 for success, 1 for run failure, 2 for request or CLI errors, and 130 for an interrupted run. Errors include a code, a message, and a JSON pointer when the failure identifies a request field. A successful `status` call means the response was read. Use the returned `state` to determine whether the analysis is `running`, `succeeded`, `failed`, or `interrupted`.
 
@@ -134,7 +138,7 @@ The standalone command returns the path to `structured/manifest.json`. It can al
 
 ## Read the structured manifest and Parquet
 
-`structured/manifest.json` lists published files and directories, artifact IDs when provided, and the state, path, row count, and sources of each typed table. The linked schema files travel with the export. The table definitions specify column types, units, nullability, primary keys, and the order of the 4-mer vector. [Structured manifest schema](../assets/contracts/structured.schema.json) · [Parquet table definitions](../assets/contracts/structured-tables.json)
+`structured/manifest.json` lists published files and directories, artifact IDs when provided, and the state, path, row count, and sources of each typed table. The linked schema files travel with the export. The table definitions specify column types, units, nullability, primary keys, and the order of the 4-mer vector. [Structured manifest schema](https://github.com/gongyh/nf-core-scgs/blob/HEAD/assets/contracts/structured.schema.json) · [Parquet table definitions](https://github.com/gongyh/nf-core-scgs/blob/HEAD/assets/contracts/structured-tables.json)
 
 Resolve `structured_manifest` and artifact paths from `run.json` against the run directory. Resolve all paths **inside the structured manifest**, including `sources` and schema paths, against the Nextflow output directory, which is `<run-dir>/results` for a contract run.
 

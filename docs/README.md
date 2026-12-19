@@ -1,10 +1,23 @@
-# nf-core/scgs: Documentation
+# SCGS documentation
 
-The nf-core/scgs documentation is split into the following pages:
+Visit the [documentation website](https://gongyh.github.io/nf-core-scgs/) for a searchable guide to SCGS and MINIMETA.
 
-- [Usage](usage.md)
-  - An overview of how the pipeline works, how to run it and a description of all of the different command-line flags.
-- [Output](output.md)
-  - An overview of the different results produced by the pipeline and how to interpret them.
+## Get started
 
-You can find a lot more documentation about installing, configuring and running nf-core pipelines on the website: [https://nf-co.re](https://nf-co.re)
+- [Installation](installation.md)
+- [SCGS usage](usage.md)
+- [MINIMETA workflow](minimeta.md)
+
+## Configuration
+
+- [Databases](configuration/databases.md)
+- [Local execution](configuration/local.md)
+- [Cluster configuration](configuration/adding_your_own.md)
+- [Reference genomes](configuration/reference_genomes.md)
+
+## Results and integration
+
+- [Output and results](output.md)
+- [Bulk species dominance](bulk_species_dominance.md)
+- [AI-ready pipeline contract, MCP and Parquet](pipeline_contract.md)
+- [Troubleshooting](troubleshooting.md)

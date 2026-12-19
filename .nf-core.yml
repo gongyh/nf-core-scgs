@@ -17,5 +17,7 @@ lint:
     - .github/workflows/linting.yml
     - .prettierignore
     - .gitattributes
+    # The documentation index links to the project's GitHub Pages guides.
+    - docs/README.md
   template_strings: False
   merge_markers: False
