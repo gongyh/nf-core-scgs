@@ -36,14 +36,24 @@ if __name__ == '__main__':
         main.check_install = check_precomputed
     main.main2(sys.argv[1:])
 PY
-    python semibin_launcher.py ${taxonomy ? 'precomputed' : 'self'} single_easy_bin \\
+    if python semibin_launcher.py ${taxonomy ? 'precomputed' : 'self'} single_easy_bin \\
         -i ${assembly} \\
         ${bam_args} \\
         ${tax_args} \\
         -o bins_merged \\
         --threads ${task.cpus} \\
         --compression none \\
-        ${args}
+        ${args}; then
+        :
+    else
+        status=\$?
+        # SemiBin2 cannot train or bin an assembly with too few eligible contigs.
+        if [ "\$status" -eq 1 ] && grep -Eq 'ERROR: There are [0-9]+ contigs in input file .+, but only [0-9]+ contain[(]s[)] at least [0-9]+ basepairs[.]\$' bins_merged/SemiBinRun.log; then
+            echo "WARNING: Too few eligible contigs for SemiBin2; no bins recovered." >&2
+        else
+            exit "\$status"
+        fi
+    fi
     if [ -d bins_merged/output_bins ]; then
         mv bins_merged/output_bins/* bins_merged/ 2>/dev/null || true
         rmdir bins_merged/output_bins
